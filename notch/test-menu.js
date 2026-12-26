@@ -30,6 +30,18 @@ require("./main.js");
   const mine = require("./package.json").version;
   for (const same of [mine, "1.1.9", "junk"]) { version = same; await hourly(); await wait(200); assert(!update(), same); }
   assert(await js(`$("update").hidden`)); await js("setOpen(false)"); console.log("ok the same or an older one doesn't");
+  // each round and break rings once when it runs out, never when it's ended early, and never with Sounds off
+  await js(`window.rang = []; for (const k in SOUNDS) { const was = SOUNDS[k]; SOUNDS[k] = (ac) => { rang.push(k); was(ac); }; } 1`);
+  const rings = async (steps, want, when) => { await js("rang.length = 0; 1"); for (const [state, left, ms] of steps) { win.webContents.send("timer", { linked: true, ahead: 0, timer: state && { state, subject: "", round: 1, endsAt: Date.now() + left } }); await wait(ms); } assert.deepEqual(await js("rang"), want, when); console.log("ok", when); };
+  await rings([["studying", 300, 1200], ["break", 9e5, 300]], ["done"], "a round that runs out rings once");
+  await rings([["studying", 300, 350], ["break", 9e5, 700]], ["done"], "also when the site says so first");
+  await rings([["break", 300, 1200], ["ready", 0, 300]], ["back"], "the end of a break rings too");
+  await rings([["studying", 6e5, 200], [null, 0, 600]], [], "ending early doesn't");
+  await rings([["studying", -9000, 700]], [], "nor does one from while the computer slept");
+  await js(`strike([{ kind: "slipper", name: "Ravi" }]); 1`); await wait(1700); assert.deepEqual(await js("rang"), ["slipper"]); await js("stopHits(); 1"); await wait(900); console.log("ok a hit makes its sound");
+  const sounds = () => items.find((i) => i.label === "Sounds"); assert.equal(sounds().checked, true); sounds().click({ checked: false }); await wait(200); assert.equal(sounds().checked, false);
+  await rings([["studying", 300, 1200], [null, 0, 200]], [], "Sounds off is silent"); sounds().click({ checked: true }); await wait(200); assert.equal(await js("quiet"), false);
+  for (const k of ["done", "back", "bonk", "slipper", "scratch"]) { const peak = await js(`(async () => { const ac = new OfflineAudioContext(1, 72000, 48000); SOUNDS.${k}(ac); return (await ac.startRendering()).getChannelData(0).reduce((a, v) => Math.max(a, Math.abs(v)), 0); })()`); assert(peak > .1 && peak < 1, k + " " + peak); console.log("ok", k, "peak", peak.toFixed(2)); }
   near = true; await wait(16000); let n = asked.length; await wait(10000); assert(asked.length - n >= 3, "asked " + (asked.length - n)); console.log("ok it asks every few seconds while the site is open");
   near = false; await wait(4000); n = asked.length; await wait(12000); assert(asked.length - n <= 1, "asked " + (asked.length - n)); is(true, "it stays, with no timer going");
   items[0].click(); await wait(900); is(false, "Hide the notch");

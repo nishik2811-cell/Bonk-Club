@@ -27,7 +27,7 @@ def drag(a, b, hold=.5):
     time.sleep(hold); press(False); time.sleep(1.5)
 
 quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-app = subprocess.Popen([HERE + "/node_modules/electron/dist/electron", HERE, "--ozone-platform=x11", "--season=spring", "--remote-debugging-port=" + PORT], **quiet)
+app = subprocess.Popen([HERE + "/node_modules/electron/dist/electron", HERE, "--ozone-platform=x11", "--password-store=basic", "--season=spring", "--remote-debugging-port=" + PORT], **quiet)
 other = subprocess.Popen([sys.executable, "-c", """import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk
 w = Gtk.Window(title='behind'); b = Gtk.Button(label='x'); w.add(b); w.maximize(); b.connect('clicked', lambda *_: w.set_title(w.get_title() + '+')); w.show_all(); Gtk.main()"""], env={**os.environ, "GDK_BACKEND": "wayland"}, **quiet)
 def page(code):
@@ -83,7 +83,6 @@ def pin(x, y):
     print("pin:", "stays open, also after moving and restarting, and folds up once unpinned" if ok else [stays, carried, again, shut], flush=True)
 try:
     time.sleep(5)
-    shell("Main.layoutManager.modalDialogGroup.get_children().filter((x) => x.visible).forEach((x) => x.close ? x.close() : x.destroy()); 1")  # the keyring's question
     close(); buttons(760, 8, "at the start"); check("at the start")
     drag((760, 8), (300, 8)); check("pulled left"); hover(300, 8, "hover"); buttons(300, 8, "pulled left")
     drag((300, 8), (1400, 8), 0); check("pulled right and let go at once")

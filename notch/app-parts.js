@@ -82,6 +82,11 @@ module.exports = (win, site, press) => {
     menu();
   }
 
+  // ---- sounds: on, unless they turned them off here
+  const muted = path.join(app.getPath("userData"), "quiet"), tellPage = () => page(`quiet = ${fs.existsSync(muted)}; 1`);
+  function setSounds(on) { if (on) fs.rmSync(muted, { force: true }); else fs.writeFileSync(muted, ""); tellPage(); menu(); }
+  tellPage();
+
   // ---- the small menu in the top bar, or by the clock on Windows
   const icon = nativeImage.createFromPath(path.join(__dirname, "tray.png"));
   const tray = new Tray(process.platform === "darwin" ? icon.resize({ height: 18 }) : icon);
@@ -94,6 +99,7 @@ module.exports = (win, site, press) => {
       { label: "Open Bonk Club", click: () => shell.openExternal(site) },
       { type: "separator" },
       now.linked ? { label: "Connected (change it on your profile)", click: () => shell.openExternal(site + "/profile") } : { label: "Connect to your account…", click: () => { byHand(); press("connect"); } },
+      { label: "Sounds", type: "checkbox", checked: !fs.existsSync(muted), click: (item) => setSounds(item.checked) },
       ...(app.isPackaged ? [{ label: "Open when I log in", type: "checkbox", checked: atLogin(), click: (item) => setAtLogin(item.checked) }] : []),
       { type: "separator" },
       { label: "Quit", click: () => app.quit() },

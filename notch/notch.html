@@ -142,9 +142,43 @@ function says() {
   return { none: picking ? "WHAT'S IT FOR?" : site.before ? `LAST TIME: ${short(site.before)}`.toUpperCase() : "READY WHEN YOU ARE", paused: "PAUSED", break: "BREAK · CAT NAP", ready: "BREAK'S OVER",
     studying: `${short(name)} · ROUND ${t?.round} OF 4`.toUpperCase() }[doing()];
 }
+// ---- sounds, the same as the site's: two soft notes when a round is done, a brighter call when a break is over, and a knock when a hit lands
+let quiet = true; // until the app says otherwise, so tests of the look stay silent
+const SOUNDS = {
+  done: (ac) => { note(ac, 523, 0, 1.1, .18); note(ac, 784, .22, 1.1, .18); },
+  back: (ac) => { for (const again of [0, 1]) for (const [f, at] of [[659, 0], [880, .16], [1175, .32]]) note(ac, f, again + at, .7, .3, 1, "triangle"); },
+  bonk: (ac) => { note(ac, 430, 0, .16, .3, .72, "triangle"); note(ac, 1010, 0, .07, .12, .8); note(ac, 120, 0, .26, .4, .4); },
+  slipper: (ac) => { hiss(ac, 1300, 1300, .09, .9); note(ac, 170, 0, .14, .35, .45); },
+  scratch: (ac) => hiss(ac, 1800, 5200, .4, .5),
+};
+function note(ac, f, at, long, loud, drop = 1, type = "sine") {
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * drop, t + long);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + Math.min(.02, long / 10)); g.gain.exponentialRampToValueAtTime(.001, t + long);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + long);
+}
+function hiss(ac, from, to, long, loud) {
+  const s = ac.createBufferSource(), b = s.buffer = ac.createBuffer(1, Math.ceil(long * ac.sampleRate), ac.sampleRate), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+  b.getChannelData(0).forEach((_, i, d) => { d[i] = rnd(-1, 1); });
+  f.type = "bandpass"; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long);
+  g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(.001, t + long);
+  s.connect(f).connect(g).connect(ac.destination); s.start(t);
+}
+function play(what) {
+  if (quiet) return;
+  try { const ac = new AudioContext(); SOUNDS[what](ac); setTimeout(() => ac.close(), 3000); } catch {} // no sound is fine
+}
+// Once for each round or break that runs out by itself, but not for one that ran out while the computer slept.
+let bell, rung;
+const runs = (t) => t?.state === "studying" || t?.state === "break", leftOf = (t) => t.endsAt - Date.now() - (site.ahead ?? 0);
+function ring(t) { if (rung === t.endsAt || leftOf(t) < -5000) return; rung = t.endsAt; play(t.state === "studying" ? "done" : "back"); }
+
 let picking = null; // the study goals to choose from, after Start new
 function onTimer(now) {
-  const was = doing(); site = now;
+  const was = doing(), old = site.timer;
+  if (runs(old) && leftOf(old) < 1500 && now.timer?.state === (old.state === "studying" ? "break" : "ready")) ring(old); // the site was quicker
+  site = now; clearTimeout(bell);
+  if (runs(now.timer)) bell = setTimeout(ring, leftOf(now.timer) + 400, now.timer); // with the site's own, if that's open too
   const d = doing();
   picking = d === "none" && site.linked && open ? now.goals ?? picking : null;
   if (d !== was) kitty.setAsleep(d === "break" || d === "paused");
@@ -677,7 +711,7 @@ async function strike(more) {
     const mine = act = { kind: h.kind, x, from, at: performance.now() + wait + WINDUP };
     kitty.hit(h.kind, wait + WINDUP, from);
     await nap(wait + WINDUP);
-    if (act === mine) { who.textContent = `${h.name.length > 20 ? h.name.slice(0, 19).trim() + "…" : h.name} ${DID[h.kind]}.`; then.textContent = "Go study!"; await nap(hits.length ? 2600 : 5200); }
+    if (act === mine) { play(h.kind); who.textContent = `${h.name.length > 20 ? h.name.slice(0, 19).trim() + "…" : h.name} ${DID[h.kind]}.`; then.textContent = "Go study!"; await nap(hits.length ? 2600 : 5200); }
     act = null;
     if (!hits.length) { box.classList.remove("struck"); while (mouseIn && !hits.length) await nap(300); if (!hits.length) { setOpen(false); await nap(360); } }
   } while (hits.length);
