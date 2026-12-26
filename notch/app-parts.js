@@ -118,14 +118,21 @@ module.exports = (win, site, press) => {
     catch (e) { console.error("the update didn't work:", e.message); if (!e.cancelled) shell.openExternal(site + "/notch"); }
     updating = false; show(); menu();
   }
+  let looked = 0;
   async function check() {
+    looked = Date.now();
     const page = await fetch(test || LATEST, { redirect: "manual" }).catch(() => null);
     const found = /\/tag\/v?(\d+\.\d+\.\d+)$/.exec(page?.headers.get("location") ?? "")?.[1];
-    if (!found || updating || win.isDestroyed()) return; // no internet, say: in an hour then
+    if (!found || updating || win.isDestroyed()) return; // no internet, say: next time then
+    const had = newer;
     newer = found.localeCompare(require("./package.json").version, "en", { numeric: true }) > 0 ? found : "";
+    if (newer === had) return; // leave an open menu alone
     win.webContents.send("update", newer); menu();
   }
-  if (app.isPackaged || app.commandLine.hasSwitch("latest")) { check(); setInterval(check, 3600e3); }
+  // every 10 minutes (Ubuntu never says when the menu opens), and when the mouse comes to the notch, at most once a minute
+  const checks = app.isPackaged || app.commandLine.hasSwitch("latest");
+  function look() { if (checks && Date.now() - looked > 60e3) check(); }
+  if (checks) { check(); setInterval(check, 600e3); }
 
   // ---- a different screen: start again in the right place (growing a shown window leaves parts that can't be clicked)
   const shape = () => { const d = screen.getPrimaryDisplay(); return JSON.stringify([d.bounds, d.workArea, d.scaleFactor]); }, began = shape();
@@ -136,5 +143,5 @@ module.exports = (win, site, press) => {
   });
 
   app.on("second-instance", byHand); // opened again from the apps menu
-  return { follow, close, update, struck, hitsOver, fullScreen };
+  return { follow, close, update, look, struck, hitsOver, fullScreen };
 };

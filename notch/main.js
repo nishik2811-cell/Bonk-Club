@@ -96,6 +96,7 @@ app.whenReady().then(async () => {
     ipcMain.on("notch-timer", (_e, word) => press(word));
     ipcMain.on("notch-close", parts.close);
     ipcMain.on("notch-update", parts.update);
+    ipcMain.on("notch-look", parts.look);
     ipcMain.on("notch-hits-over", parts.hitsOver);
     if (!mac) { // a Mac keeps other windows off full-screen apps by itself
       const [program, ...args] = linux ? ["python3", path.join(__dirname, "full-screen.py"), String(win.getNativeWindowHandle().readUInt32LE(0))]

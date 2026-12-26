@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld("notch", {
   hitsOver: () => ipcRenderer.send("notch-hits-over"),
   onUpdate: (show) => ipcRenderer.on("update", (_e, version, done) => show(version, done)),
   update: () => ipcRenderer.send("notch-update"),
+  look: () => ipcRenderer.send("notch-look"),
   close: () => ipcRenderer.send("notch-close"),
 });

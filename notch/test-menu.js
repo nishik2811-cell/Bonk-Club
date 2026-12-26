@@ -3,16 +3,17 @@
 const { app, BrowserWindow, Menu, shell } = require("electron");
 const assert = require("node:assert"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let checks = 0, later = 0; const realNow = Date.now; Date.now = () => realNow() + later;
 let timer = null, near = false, asked = [], items, version = "99.10.0", went;
 shell.openExternal = async (to) => { went = to; };
 const build = Menu.buildFromTemplate; Menu.buildFromTemplate = (t) => { items = t; return build.call(Menu, t); };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "notch-")); app.setPath("userData", dir);
 
-const site = require("node:http").createServer((q, r) => { if (q.url === "/latest") { r.writeHead(302, { location: "/x/releases/tag/v" + version }); return r.end(); } let said = ""; q.on("data", (d) => (said += d)).on("end", () => { const word = JSON.parse(said || "{}"); asked.push([word.do, word.goal].filter(Boolean).join(":")); r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ now: Date.now(), focus: 25, hits: [], timer: word.do === "start" ? { state: "studying", endsAt: Date.now() + 6e5 } : timer, near, before: "Physics", goals: word.do === "goals" ? [{ id: "7", title: "dbw" }] : undefined })); }); });
+const site = require("node:http").createServer((q, r) => { if (q.url === "/latest") { checks++; r.writeHead(302, { location: "/x/releases/tag/v" + version }); return r.end(); } let said = ""; q.on("data", (d) => (said += d)).on("end", () => { const word = JSON.parse(said || "{}"); asked.push([word.do, word.goal].filter(Boolean).join(":")); r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ now: Date.now(), focus: 25, hits: [], timer: word.do === "start" ? { state: "studying", endsAt: Date.now() + 6e5 } : timer, near, before: "Physics", goals: word.do === "goals" ? [{ id: "7", title: "dbw" }] : undefined })); }); });
 site.listen(3247, "127.0.0.1");
 fs.writeFileSync(path.join(dir, "link.json"), JSON.stringify({ site: "http://127.0.0.1:3247", locked: false, key: "pretend" }));
 app.commandLine.appendSwitch("site", "http://127.0.0.1:3247"); app.commandLine.appendSwitch("latest", "http://127.0.0.1:3247/latest");
-let hourly; const every = setInterval; global.setInterval = (f, ms) => { if (ms === 3600e3) hourly = f; return every(f, ms); };
+let again; const every = setInterval; global.setInterval = (f, ms) => { if (ms === 600e3) again = f; return every(f, ms); };
 require("./main.js");
 
 (async () => {
@@ -28,8 +29,13 @@ require("./main.js");
   win.webContents.send("update", "99.10.0", 100); await wait(200); assert(await js(`(b => b.disabled && b.textContent === "Installing" && b.scrollWidth <= b.clientWidth + 1 && $("end").getBoundingClientRect().right < innerWidth)($("update"))`));
   if (process.env.PICTURE) fs.writeFileSync(process.env.PICTURE + ".2.png", (await win.webContents.capturePage()).toPNG());
   const mine = require("./package.json").version;
-  for (const same of [mine, "1.1.9", "junk"]) { version = same; await hourly(); await wait(200); assert(!update(), same); }
+  for (const same of [mine, "1.1.9", "junk"]) { version = same; await again(); await wait(200); assert(!update(), same); }
   assert(await js(`$("update").hidden`)); await js("setOpen(false)"); console.log("ok the same or an older one doesn't");
+  // it also looks when the mouse comes to the notch, but not over and over
+  const come = async () => { await js("mouseIn = false; 1"); const p = await js("(r => ({ x: Math.round(r.x + r.width / 3), y: Math.round(r.y + r.height / 2) }))(box.getBoundingClientRect())"); for (const by of [0, 6, 12]) { win.webContents.sendInputEvent({ type: "mouseMove", x: p.x + by, y: p.y }); await wait(60); } await wait(600); };
+  const seen = checks; version = "99.12.0"; await come(); assert.equal(checks, seen); later = 61e3; await come();
+  assert.deepEqual([checks, update()?.label], [seen + 1, "Update to 99.12.0"]); assert(await js(`!$("update").hidden`));
+  version = mine; await again(); await wait(200); assert(!update()); later = 0; await js("mouseIn = false; setOpen(false)"); console.log("ok it looks again when the mouse comes to the notch");
   // each round and break rings once when it runs out, never when it's ended early, and never with Sounds off
   await js(`window.rang = []; for (const k in SOUNDS) { const was = SOUNDS[k]; SOUNDS[k] = (ac) => { rang.push(k); was(ac); }; } 1`);
   const rings = async (steps, want, when) => { await js("rang.length = 0; 1"); for (const [state, left, ms] of steps) { win.webContents.send("timer", { linked: true, ahead: 0, timer: state && { state, subject: "", round: 1, endsAt: Date.now() + left } }); await wait(ms); } assert.deepEqual(await js("rang"), want, when); console.log("ok", when); };
