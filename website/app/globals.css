@@ -177,7 +177,7 @@ summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
 .sure p { width: 100%; }
 
 .run { display: grid; justify-items: center; align-content: start; gap: 12px; min-height: 90px; text-align: center; }
-.run p { overflow-wrap: anywhere; }
+.run p { overflow-wrap: anywhere; } .ends { font-size: 13px; color: var(--soft); text-decoration: none; } .ends:hover { color: inherit; text-decoration: underline; } #day-ends { margin: 30px 0; scroll-margin-top: 24px; } #day-ends select { width: 200px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: 400 16px var(--sans), sans-serif; }
 .run .buttons { display: flex; gap: 8px; }
 .run button { min-height: 42px; }
 .hero h1 small { font-size: .45em; font-weight: 500; letter-spacing: 0; }
@@ -394,11 +394,12 @@ dialog::backdrop { background: #1a0902b3; }
 .waiting button { color: var(--ink); }
 .edit { padding: 18px 0 6px; }
 .edit-more { display: flex; justify-content: space-between; margin-top: 14px; }
-.warn { color: var(--alert); }
+.warn { color: var(--alert); } .waiting .warn { color: inherit; } .goals .edit-more .remove, .waiting .remove { display: flex; flex-wrap: wrap; justify-content: end; gap: 4px 18px; }
 .add { margin-top: 28px; border-top: 1px solid var(--line); }
 .add form { padding-top: 10px; }
 .goal-form { gap: 22px; }
 fieldset { border: 0; padding: 0; min-width: 0; }
+#day-ends legend + select { display: block; margin-bottom: 8px; }
 legend { padding: 0; margin-bottom: 8px; font: 500 12px/1.4 var(--mono), monospace; text-transform: uppercase; letter-spacing: .03em; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices label { display: block; }

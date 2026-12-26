@@ -28,7 +28,7 @@ export const members = (q: Query, find = "") => q<Member>(`select u.id::text, u.
 
 export type Stats = { people: number; fresh: number; today: number; week: number; banned: number; minutes: number; minutes_week: number; plans: number; chats: number; groups: number; hits: number; cats: number; classrooms: number };
 export async function stats(q: Query) {
-  const real = "from users u where u.bot_at is null and u.email_verified_at is not null", here = "(now() at time zone u.time_zone)::date", time = "from studied s join goals g on g.id = s.goal_id join users u on u.id = g.user_id where u.bot_at is null";
+  const real = "from users u where u.bot_at is null and u.email_verified_at is not null", here = "((now() at time zone u.time_zone) - make_interval(hours => u.day_ends))::date", time = "from studied s join goals g on g.id = s.goal_id join users u on u.id = g.user_id where u.bot_at is null";
   const [[all], days] = await Promise.all([
     q<Stats>(`select (select count(*) ${real})::int as people, (select count(*) ${real} and u.created_at > now() - interval '7 days')::int as fresh, (select count(*) ${real} and u.seen_on >= ${here})::int as today, (select count(*) ${real} and u.seen_on > ${here} - 7)::int as week,
       (select count(*) ${real} and u.banned_at is not null)::int as banned, (select coalesce(sum(s.seconds), 0) / 60 ${time})::int as minutes, (select coalesce(sum(s.seconds), 0) / 60 ${time} and s.day > current_date - 7)::int as minutes_week,

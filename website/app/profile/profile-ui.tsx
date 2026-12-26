@@ -1,9 +1,10 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { changeName, checkPin, deleteAccount, emailNamePin, emailPin } from "../actions";
-import { answer, saveSees, share } from "../friend-actions";
+import { answer, saveDayEnds, saveSees, share } from "../friend-actions";
 import { removePerson } from "../goal-actions";
 import { SeesField } from "../sees";
+import { DAY_ENDS_AT, hourText, LATEST_END } from "@/lib/days";
 import type { Offer } from "@/lib/profile";
 import type { Sees } from "@/lib/sees";
 
@@ -59,6 +60,17 @@ export function SeesForm({ sees }: { sees: Sees }) {
     <form action={act} key={sees}>
       <SeesField sees={sees} legend="Who can see your streak, hours and badges?" />
       <small>With “Only me” you're off your friends' leaderboards and your groups' graphs too. Each goal has its own setting.</small>
+      <div className="send"><button className="small" disabled={busy}>Save</button>{state?.saved && <small role="status">Saved.</small>}</div>
+    </form>
+  );
+}
+export function DayEndsForm({ hour }: { hour: number }) {
+  const [state, act, busy] = useActionState(saveDayEnds, undefined);
+  return (
+    <form action={act} id="day-ends">
+      <fieldset><legend>When does your day end?</legend><select aria-label="When does your day end?" name="hour" key={hour} defaultValue={hour}>{Array.from({ length: LATEST_END + 1 }, (_, h) => <option key={h} value={h}>{hourText(h)}{h === DAY_ENDS_AT && " (the usual)"}</option>)}</select></fieldset>
+      <small>Anything you do before then still counts for the day before.</small>
+      {state?.error && <p className="problem" role="alert">{state.error}</p>}
       <div className="send"><button className="small" disabled={busy}>Save</button>{state?.saved && <small role="status">Saved.</small>}</div>
     </form>
   );

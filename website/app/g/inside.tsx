@@ -14,9 +14,9 @@ import { RANGES } from "@/lib/stats";
 const date = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en", { ...o, timeZone: "UTC" }).format(new Date(day + "T12:00:00Z"));
 
 // One group, opened under its name on the Friends page.
-export async function Inside({ group, person, asked }: { group: Group; person: { id: string; time_zone: string }; asked?: string }) {
+export async function Inside({ group, person, asked }: { group: Group; person: { id: string; time_zone: string; day_ends: number }; asked?: string }) {
   const range = RANGES.find((r) => String(r) === asked) ?? 7;
-  const zone = person.time_zone, joined = group.people.filter((p) => p.joined), waiting = group.people.filter((p) => !p.joined), ids = joined.map((p) => p.id);
+  const zone = person, joined = group.people.filter((p) => p.joined), waiting = group.people.filter((p) => !p.joined), ids = joined.map((p) => p.id);
   const [now, everyone, s, week, years, [{ hides }], friends] = await Promise.all([peopleNow(query, person.id, ids, zone), groupProgress(query, person.id, ids, zone), groupStats(query, person.id, ids, zone, range), groupStats(query, person.id, ids, zone, daysThisWeek(zone)), groupYear(query, person.id, ids, zone),
     query<{ hides: boolean }>("select sees = 'me' as hides from users where id = $1", [person.id]),
     group.may_add ? query<{ id: string; name: string; username: string }>("select u.id::text, u.name, u.username from friends f join users u on u.id = f.friend_id where f.user_id = $1 and not (u.id = any($2::bigint[])) order by u.name, u.id", [person.id, group.people.map((p) => p.id)]) : []]);

@@ -2,7 +2,7 @@
 import type { Query } from "./db.ts";
 import { aimsOf } from "./aims.ts";
 import { homeworkOf } from "./classroom.ts";
-import { addDays, dayFor, daysText, weekday } from "./days.ts";
+import { addDays, dayFor, daysText, weekday, zoneOf, type Local } from "./days.ts";
 import { cleanColor, named, type Color } from "./named.ts";
 import { activePlans, onCalendar, place, plain, rearrange, topicsOf } from "./plan.ts";
 
@@ -72,12 +72,12 @@ export async function removeTodo(q: Query, me: string, id: string, day: string |
 
 const FEELS = { 1: "Easy", 2: "Okay", 3: "Hard" };
 // Everything with a date from "from" to "to", in order.
-export async function entriesOf(q: Query, me: string, zone: string, today: string, from: string, to: string): Promise<Entry[]> {
+export async function entriesOf(q: Query, me: string, zone: Local, today: string, from: string, to: string): Promise<Entry[]> {
   const [exams, todos, again, homework, aims, plans] = await Promise.all([examsOf(q, me, from),
     q<Todo>("select id::text, title, day::text, done_on is not null as done, color, days from todos where user_id = $1 and days = 0 and day between $2::date and $3::date order by id", [me, from, to]),
     repeatsOf(q, me, from, to),
     homeworkOf(q, me), aimsOf(q, me, me), activePlans(q, me, today)]);
-  const time = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(t), topics = await Promise.all(plans.map((p) => topicsOf(q, p.id)));
+  const time = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: zoneOf(zone), hour: "2-digit", minute: "2-digit" }).format(t), topics = await Promise.all(plans.map((p) => topicsOf(q, p.id)));
   const all: Entry[] = [
     ...exams.map((e) => ({ day: e.day, kind: "exam" as const, id: e.id, title: e.subject, color: e.color, note: [e.at, FEELS[e.feel]].filter(Boolean).join(" · ") })),
     ...homework.map((h) => ({ day: dayFor(zone, new Date(h.due)), kind: "homework" as const, id: h.id, title: h.title, note: `${h.course} · ${time(h.due)}`, link: h.link })),

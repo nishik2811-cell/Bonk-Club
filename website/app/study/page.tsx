@@ -15,7 +15,7 @@ import { company, together } from "@/lib/together";
 export default async function Study() {
   const person = await me();
   if (!person) redirect("/sign-in");
-  const today = dayFor(person.time_zone);
+  const today = dayFor(person);
   const [goals, items, { timer, lengths }, rounds, plans, todos] = await Promise.all([myGoals(query, person.id, today), dayItems(query, person.id, today), timerNow(query, person.id), todaysRounds(query, person.id, today), activePlans(query, person.id, today), todosOf(query, person.id, today)]);
   const [friends, mates] = await Promise.all([company(query, person.id), together(query, person.id, timer)]), long = timer ? Math.round(timer.length / 60e3) : 0;
   const topics = (await Promise.all(plans.map(async (p) => { const all = await topicsOf(query, p.id), goal = goals.find((g) => g.line === p.goal_id)?.id; return goal ? place(p, today).filter((x) => x.state === "today").map((x) => ({ name: all[x.i].topic.slice(0, SUBJECT), goal })) : []; }))).flat();

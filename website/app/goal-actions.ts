@@ -14,7 +14,7 @@ export type GoalState = { error?: string; saved?: number } | undefined;
 async function start() {
   const person = await me();
   if (!person) redirect("/sign-in");
-  return { person, today: dayFor(person.time_zone) };
+  return { person, today: dayFor(person) };
 }
 const text = (f: FormData, key: string) => { const v = f.get(key); return typeof v === "string" ? v : ""; };
 const idOf = (s: string) => (/^\d{1,18}$/.test(s) ? s : "0");
@@ -34,6 +34,11 @@ export async function saveGoal(_: GoalState, f: FormData): Promise<GoalState> {
 export async function removeGoal(f: FormData) {
   const { person, today } = await start();
   await goals.removeGoal(query, person.id, today, idOf(text(f, "id")));
+  fresh();
+}
+export async function removeGoalNow(f: FormData) {
+  const { person, today } = await start();
+  await goals.removeGoal(query, person.id, today, idOf(text(f, "id")), true);
   fresh();
 }
 export async function keepGoal(f: FormData) {

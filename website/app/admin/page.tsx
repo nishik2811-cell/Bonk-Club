@@ -17,7 +17,7 @@ const Row = ({ of }: { of: [string, string | number][] }) => <dl className="numb
 export default async function Admin({ searchParams }: { searchParams: Promise<{ find?: string }> }) {
   const person = await me();
   if (!person?.admin) notFound();
-  const { find: typed } = await searchParams, find = typeof typed === "string" ? typed.trim().slice(0, 80) : "", today = dayFor(person.time_zone);
+  const { find: typed } = await searchParams, find = typeof typed === "string" ? typed.trim().slice(0, 80) : "", today = dayFor(person);
   const picks = { when: Object.entries(WHEN), much: Object.entries(MUCH).map(([k, m]): [string, string] => [k, m.says]) };
   const [s, people, [all], bots] = await Promise.all([stats(query), members(query, find), query<{ plans: number | null }>("select plans from site"), allBots(query)]), usual = all?.plans ?? PLANS;
   return (

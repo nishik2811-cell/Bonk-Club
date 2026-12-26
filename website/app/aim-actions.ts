@@ -14,7 +14,7 @@ const idOf = (s: unknown) => (typeof s === "string" && /^\d{1,18}$/.test(s) ? s 
 const fresh = () => revalidatePath("/", "layout");
 
 export async function saveAim(_: GoalState, f: FormData): Promise<GoalState> {
-  const p = await who(), today = dayFor(p.time_zone);
+  const p = await who(), today = dayFor(p);
   const a = aims.cleanAim({ title: text(f, "title"), endsOn: text(f, "ends"), hours: text(f, "kind") === "hours" ? Number(text(f, "hours")) : null, sees: cleanSees(f.get("sees")) }, today);
   if (typeof a === "string") return { error: a };
   if (f.has("id")) { if (!(await aims.changeAim(query, p.id, idOf(f.get("id")), a))) return { error: "That goal isn't there any more." }; }

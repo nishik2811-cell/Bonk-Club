@@ -1,5 +1,5 @@
 // Goals and check-ins. The rule behind most of this: nothing you do today can make today easier.
-// New goals start today; changing which days or how long, or removing a goal, starts tomorrow.
+// New goals start today; changing which days or how long starts tomorrow. Removing one can wait until tomorrow or happen now.
 import type { Query } from "./db.ts";
 import { addDays, weekday } from "./days.ts";
 import { may, type Sees } from "./sees.ts";
@@ -63,11 +63,12 @@ export async function changeGoal(q: Query, userId: string, today: string, id: st
   return true;
 }
 
-export async function removeGoal(q: Query, userId: string, today: string, id: string) {
+// Now ends it yesterday: past days, and time already studied today, stay as they were.
+export async function removeGoal(q: Query, userId: string, today: string, id: string, atOnce = false) {
   const now = await current(q, userId, today, id);
   if (!now || now.planned) return false;
   if (now.fresh) await q("delete from goals where id = $1", [now.id]);
-  else await q("with next as (delete from goals where line = $3 and starts_on > $2::date) update goals set ends_on = $2::date where id = $1", [now.id, today, now.line]);
+  else await q("with next as (delete from goals where line = $3 and starts_on > $2::date) update goals set ends_on = $2::date - $4::int where id = $1", [now.id, today, now.line, atOnce ? 1 : 0]);
   return true;
 }
 // Takes back a change or a removal that hasn't started yet.

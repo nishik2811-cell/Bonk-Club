@@ -112,3 +112,14 @@ test("long streaks count right through months and leap days", async () => {
   await q("insert into checkins (goal_id, day) select g.id, d::date from goals g, generate_series('2024-02-01'::timestamp, '2026-12-24'::timestamp, interval '1 day') d where g.user_id = $1", [u]);
   assert.equal((await of(u)).streak, 1058);
 });
+
+test("each person's day turns over at the hour they chose", async () => {
+  const at = (h: string) => new Date(`2026-12-25T${h}:30:00Z`), ends = (day_ends: number) => ({ time_zone: "UTC", day_ends });
+  assert.deepEqual([dayFor(ends(0), at("00")), dayFor(ends(4), at("03")), dayFor("UTC", at("03")), dayFor(ends(7), at("06")), dayFor(ends(7), at("07")), dayFor(ends(12), at("11"))], [FRI, day(1), day(1), day(1), FRI, day(1)]);
+  const early = await person(), late = await person();
+  await q("update users set day_ends = 0 where id = $1", [early]); await q("update users set day_ends = 6 where id = $1", [late]);
+  for (const u of [early, late]) { await g.addGoal(q, u, day(2), gym); await finish(u, day(2)); }
+  const now = at("05"); // it's Friday for one, and still Thursday for the other
+  assert.deepEqual([(await of(early, now)).day, (await of(early, now)).streak], [FRI, 0], "Thursday is over, and was missed");
+  assert.deepEqual([(await of(late, now)).day, (await of(late, now)).streak], [day(1), 1], "Thursday can still be finished");
+});

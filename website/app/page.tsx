@@ -16,8 +16,8 @@ export default async function Home() {
   const person = await me();
   if (!person) redirect("/sign-in");
   if (!person.guide) redirect("/guide"); // someone new, once
-  const today = dayFor(person.time_zone);
-  const [items, goals, [mine], friends, { asks }, plans, draft, classes] = await Promise.all([dayItems(query, person.id, today), myGoals(query, person.id, today), progress(query, person.id, [person.id], person.time_zone), friendsNow(query, person.id, person.time_zone), inbox(), activePlans(query, person.id, today), newPlan(query, person.id, today), timetableOf(query, person.id)]);
+  const today = dayFor(person);
+  const [items, goals, [mine], friends, { asks }, plans, draft, classes] = await Promise.all([dayItems(query, person.id, today), myGoals(query, person.id, today), progress(query, person.id, [person.id], person), friendsNow(query, person.id, person), inbox(), activePlans(query, person.id, today), newPlan(query, person.id, today), timetableOf(query, person.id)]);
   const [[exam], todos] = await Promise.all([examsOf(query, person.id, today), todosOf(query, person.id, today)]), open = todos.filter((t) => !t.done).length;
   const [plan] = plans, topics = plan ? await topicsOf(query, plan.id) : [], stuck = plans.some((p) => !pace(p, today).fits);
   const studying = friends.filter((f) => f.doing === "studying").length, study = items.filter((i) => i.target_minutes), done = items.filter((i) => i.done).length;

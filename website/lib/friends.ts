@@ -1,4 +1,5 @@
 // Who knows whom. One person asks, the other accepts or declines, and only accepted friends see anything about each other.
+import type { Local } from "./days.ts";
 import type { Query } from "./db.ts";
 import { isBot } from "./named.ts";
 import { PICTURE } from "./picture.ts";
@@ -28,7 +29,7 @@ export async function search(q: Query, me: string, typed: string) {
      order by u.username = lower($3) desc, u.name, u.id limit 10`, [me, words, typed.trim().replace(/^@/, "")]);
 }
 export async function personByUsername(q: Query, me: string, username: string) {
-  const [p] = await q<Someone & { link: Link; time_zone: string; shows: boolean }>(`select ${WHO}, u.time_zone, ${may("u.id", "u.sees", "$1::bigint")} as shows, ${LINK} from users u ${PAIR} where u.username = $2 and u.email_verified_at is not null and u.banned_at is null`, [me, username]);
+  const [p] = await q<Someone & { link: Link; time_zone: string; day_ends: number; shows: boolean }>(`select ${WHO}, u.time_zone, u.day_ends, ${may("u.id", "u.sees", "$1::bigint")} as shows, ${LINK} from users u ${PAIR} where u.username = $2 and u.email_verified_at is not null and u.banned_at is null`, [me, username]);
   return p ?? null;
 }
 
@@ -66,9 +67,9 @@ export const doingNow = (f: Pick<Friend, "doing" | "subject" | "left">) => ({ st
 
 const finished = (p: Progress) => p.today.done === p.today.total;
 // Everything the friends page shows: how their day is going, whether they're studying, and whether you may hit them.
-export const friendsNow = async (q: Query, me: string, zone: string, now = new Date()) => peopleNow(q, me, await friendIds(q, me), zone, now);
+export const friendsNow = async (q: Query, me: string, zone: Local, now = new Date()) => peopleNow(q, me, await friendIds(q, me), zone, now);
 // The same for a study group. Hits are still only for friends: hit() looks among those.
-export async function peopleNow(q: Query, me: string, ids: string[], zone: string, now = new Date()): Promise<Friend[]> {
+export async function peopleNow(q: Query, me: string, ids: string[], zone: Local, now = new Date()): Promise<Friend[]> {
   if (!ids.length) return [];
   const [people, timers, hits] = await Promise.all([progress(q, me, [...ids, me], zone, now), timersNow(q, me, [...ids, me]),
     q<{ from: string; to: string; day: string; name: string | null }>(`select from_id::text as "from", to_id::text as "to", day::text, (select u.name from friends f join users u on u.id = f.friend_id where f.user_id = $1 and f.friend_id = p.from_id) as name from pokes p where to_id = any($2::bigint[])`, [me, [...ids, me]])]);
@@ -85,7 +86,7 @@ export async function peopleNow(q: Query, me: string, ids: string[], zone: strin
 export const reason = (p: Pick<Progress, "rescue">) => (p.rescue > 2 ? `breaking a ${p.rescue - 1}-day streak` : p.rescue ? "missing a day" : "unfinished goals");
 // One hit a day for each person, from whoever gets there first, so nobody's page is hit over and over for the same thing.
 // Null when it landed, otherwise why it didn't. The same rules as the button, checked again here.
-export async function hit(q: Query, me: string, zone: string, them: string, kind: Hit, now = new Date()): Promise<CantHit | "gone" | null> {
+export async function hit(q: Query, me: string, zone: Local, them: string, kind: Hit, now = new Date()): Promise<CantHit | "gone" | null> {
   const f = (await friendsNow(q, me, zone, now)).find((p) => p.id === them);
   if (!f) return "gone";
   if (f.cant) return f.cant;

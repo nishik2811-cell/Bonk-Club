@@ -1,6 +1,6 @@
 // The week that's over, Monday to Sunday, in a few slides: how long, which days, the streak, and who got bonked.
 import type { Query } from "./db.ts";
-import { addDays, dayFor, weekday } from "./days.ts";
+import { addDays, dayFor, weekday, type Local } from "./days.ts";
 import { friendIds } from "./friends.ts";
 import { DAYS } from "./progress.ts";
 import { may } from "./sees.ts";
@@ -18,7 +18,7 @@ export type Recap = Week & {
 export const mondayBefore = (today: string) => addDays(today, -weekday(today) - 7);
 const noon = (day: string) => new Date(day + "T12:00:00Z"); // the same day nearly everywhere; the days themselves are worked out per person
 
-export async function recap(q: Query, me: string, zone: string, now = new Date()): Promise<Recap> {
+export async function recap(q: Query, me: string, zone: Local, now = new Date()): Promise<Recap> {
   const from = mondayBefore(dayFor(zone, now)), to = addDays(from, 6), ids = [me, ...(await friendIds(q, me))];
   const [all, last, [{ streak }], topics, hits, [{ loose }]] = await Promise.all([
     stats(q, me, ids, "UTC", 7, noon(to), true), stats(q, me, [me], "UTC", 7, noon(addDays(from, -1)), true), q<{ streak: number }>(`with ${DAYS} select (count(*) filter (where done = total and day > coalesce((select max(day) from days where done < total), '-infinity')))::int as streak from days`, [[me], [to], me]), // as it was on the Sunday

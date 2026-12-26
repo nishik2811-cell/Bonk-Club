@@ -12,7 +12,7 @@ import { finishMerge, finishTalk, startMerge, startTalk } from "@/lib/plan-chat"
 import { cleanSees } from "@/lib/sees";
 import { me } from "@/lib/session";
 
-async function who() { const p = await me(); if (!p) redirect("/sign-in"); return { id: p.id, today: dayFor(p.time_zone) }; }
+async function who() { const p = await me(); if (!p) redirect("/sign-in"); return { id: p.id, today: dayFor(p) }; }
 const text = (f: FormData, key: string) => { const v = f.get(key); return typeof v === "string" ? v : ""; };
 const idOf = (s: unknown) => (typeof s === "string" && /^\d{1,18}$/.test(s) ? s : "0");
 const fresh = () => revalidatePath("/", "layout");

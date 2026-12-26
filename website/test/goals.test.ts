@@ -80,6 +80,25 @@ test("removing starts tomorrow, except for a goal made today", async () => {
   assert.deepEqual(await titles(u, SAT), ["Gym"]);
 });
 
+test("removing now takes it off today, and leaves past days and studied time alone", async () => {
+  const u = await person(), THU = "2026-12-24";
+  await g.addGoal(q, u, "2026-12-20", study);
+  const { id } = await only(u, FRI);
+  await g.addMinutes(q, u, FRI, FRI, id, 30);
+  await g.removeGoal(q, u, FRI, id); // first from tomorrow, then after all now
+  assert.deepEqual(await titles(u, FRI), ["Study"]);
+  assert.equal(await g.removeGoal(q, u, FRI, id, true), true);
+  assert.deepEqual([await titles(u, THU), await titles(u, FRI), await titles(u, SAT)], [["Study"], [], []]);
+  assert.equal((await q("select 1 from sessions where goal_id = $1", [id])).length, 1);
+  // One whose change began today, with another change waiting.
+  await g.addGoal(q, u, "2026-12-20", gym);
+  await g.changeGoal(q, u, THU, (await g.myGoals(q, u, THU)).find((x) => x.title === "Gym")!.id, { ...gym, days: 0b0011111 });
+  const now = (await g.myGoals(q, u, FRI))[0];
+  await g.changeGoal(q, u, FRI, now.id, { ...gym, days: 1 });
+  await g.removeGoal(q, u, FRI, now.id, true);
+  assert.deepEqual([(await titles(u, THU)).includes("Gym"), await titles(u, FRI), await titles(u, "2026-12-28")], [true, [], []]);
+});
+
 test("ticking works for today and yesterday, and can be undone", async () => {
   const u = await person();
   await g.addGoal(q, u, "2026-12-20", gym);

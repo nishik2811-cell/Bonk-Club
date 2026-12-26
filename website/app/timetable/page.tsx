@@ -14,7 +14,7 @@ export default async function Page() {
   return (
     <>
       <Hero on="timetable"><h1>Timetable</h1></Hero>
-      <section className="page"><Timetable saved={await timetableOf(query, person.id)} today={weekday(dayFor(person.time_zone))} reads={canRead()} /></section>
+      <section className="page"><Timetable saved={await timetableOf(query, person.id)} today={weekday(dayFor(person))} reads={canRead()} /></section>
     </>
   );
 }

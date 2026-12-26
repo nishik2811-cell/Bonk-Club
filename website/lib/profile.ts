@@ -1,14 +1,14 @@
 // Profiles: what someone has done so far, the badges that earns, and the stories they share about it.
 import type { Query } from "./db.ts";
 import { PICTURE } from "./picture.ts";
-import { dayFor, minutesText } from "./days.ts";
+import { dayFor, minutesText, zoneOf, type Local } from "./days.ts";
 import { DAYS } from "./progress.ts";
 import { shown, type Shown, type Week } from "./recap.ts";
 import { may } from "./sees.ts";
 
 export type Facts = { streak: number; best: number; days: number; minutes: number; longest: number; rounds: number; early: boolean; friends: number; done_today: boolean; today: number };
 // Badges count time from the timer only, so nobody can type their way to 100 hours.
-export async function facts(q: Query, id: string, zone: string, now = new Date(), viewer = id): Promise<Facts> {
+export async function facts(q: Query, id: string, zone: Local, now = new Date(), viewer = id): Promise<Facts> {
   const today = dayFor(zone, now);
   const [[d], [s], [f]] = await Promise.all([
     q(`with ${DAYS}, runs as (select *, count(*) filter (where done < total and day < today) over (order by day) as run from days),
@@ -20,7 +20,7 @@ export async function facts(q: Query, id: string, zone: string, now = new Date()
          from sessions s join goals g on g.id = s.goal_id where s.user_id = $1 and s.started_at is not null and g.target_minutes is not null and ${may("g.user_id", "g.sees", "$3::bigint")}),
        per as (select day, sum(secs) as secs, count(*) filter (where secs >= planned)::int as full_rounds from r group by day)
        select (coalesce(sum(secs), 0) / 60)::int as minutes, (coalesce(max(secs), 0) / 60)::int as longest, coalesce(max(full_rounds), 0)::int as rounds,
-         exists (select 1 from r where secs >= planned and extract(hour from started_at at time zone $2) between 4 and 6) as early from per`, [id, zone, viewer]),
+         exists (select 1 from r where secs >= planned and extract(hour from started_at at time zone $2) between 4 and 6) as early from per`, [id, zoneOf(zone), viewer]),
     q(`select (select count(*) from friends x join users u on u.id = x.friend_id where x.user_id = $1 and u.bot_at is null)::int as friends,
        coalesce((select sum(s.seconds) / 60 from studied s join goals g on g.id = s.goal_id where g.user_id = $1 and s.day = $2::date and ${may("g.user_id", "g.sees", "$3::bigint")}), 0)::int as today`, [id, today, viewer]),
   ]);

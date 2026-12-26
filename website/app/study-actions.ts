@@ -16,7 +16,7 @@ const text = (f: FormData, key: string) => { const v = f.get(key); return typeof
 const fresh = () => revalidatePath("/", "layout");
 
 export async function startRound(_: StudyState, f: FormData): Promise<StudyState> {
-  const p = await who(), today = dayFor(p.time_zone);
+  const p = await who(), today = dayFor(p);
   let goal = text(f, "goal"), subject = text(f, "subject").trim();
   if (goal === "new") { // the first daily goal is made here, unless another tab just did
     const timed = async () => (await myGoals(query, p.id, today)).find((g) => g.target_minutes)?.id ?? "";
@@ -42,19 +42,19 @@ export async function control(what: "pause" | "resume" | "end" | "stop" | "next"
   else if (what === "resume") await timer.resumeRound(query, p.id);
   else if (what === "end") await timer.endRound(query, p.id);
   else if (what === "stop") await timer.stopRounds(query, p.id);
-  else if (what === "next") await timer.nextRound(query, p.id, dayFor(p.time_zone));
+  else if (what === "next") await timer.nextRound(query, p.id, dayFor(p));
   if (what === "end" || what === "stop") await hangUp(query, p.id);
   await stir(p.id);
   fresh();
 }
 export async function removeRound(id: string) {
-  const p = await who(), ok = await timer.removeRound(query, p.id, dayFor(p.time_zone), /^\d{1,18}$/.test(String(id)) ? String(id) : "0");
+  const p = await who(), ok = await timer.removeRound(query, p.id, dayFor(p), /^\d{1,18}$/.test(String(id)) ? String(id) : "0");
   await stir(p.id);
   fresh();
   return ok;
 }
 export async function renameRound(id: string, name: string, goal?: string) {
-  const p = await who(), ok = await timer.renameRound(query, p.id, dayFor(p.time_zone), /^\d{1,18}$/.test(String(id)) ? String(id) : "0", String(name), /^\d{0,18}$/.test(String(goal)) ? String(goal) : undefined);
+  const p = await who(), ok = await timer.renameRound(query, p.id, dayFor(p), /^\d{1,18}$/.test(String(id)) ? String(id) : "0", String(name), /^\d{0,18}$/.test(String(goal)) ? String(goal) : undefined);
   await stir(p.id);
   fresh();
   return ok;

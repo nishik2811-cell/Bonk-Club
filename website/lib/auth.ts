@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import type { Query } from "./db.ts";
 import { isBot } from "./named.ts";
 
-export type Person = { id: string; name: string; email: string; time_zone: string; runs_group: boolean; username: string; seen: string | null; admin: boolean; guide: number };
+export type Person = { id: string; name: string; email: string; time_zone: string; day_ends: number; runs_group: boolean; username: string; seen: string | null; admin: boolean; guide: number };
 export type GoogleProfile = { sub: string; email: string; name: string };
 
 export const MAX_TRIES = 5, LOCK_MINUTES = 15, SESSION_DAYS = 90;
@@ -90,7 +90,7 @@ export async function startLogin(q: Query, userId: string, kind: "site" | "notch
 }
 export async function personFor(q: Query, token: string | undefined, kind: "site" | "notch" = "site"): Promise<Person | null> {
   if (!token) return null;
-  const [p] = await q<Person>(`select u.id::text, u.name, u.email, u.time_zone, u.runs_group, u.username, u.seen_on::text as seen, u.guide, u.email = '${MAIL}' and u.google_sub is not null as admin
+  const [p] = await q<Person>(`select u.id::text, u.name, u.email, u.time_zone, u.day_ends, u.runs_group, u.username, u.seen_on::text as seen, u.guide, u.email = '${MAIL}' and u.google_sub is not null as admin
     from logins l join users u on u.id = l.user_id where l.token_hash = $1 and l.expires_at > now() and l.kind = $2 and u.banned_at is null`, [sha256(token), kind]);
   return p ?? null;
 }

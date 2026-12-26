@@ -24,7 +24,7 @@ export default async function Week({ searchParams }: { searchParams: Promise<{ d
   const person = await me();
   if (!person) redirect("/sign-in");
   const asked = await searchParams, range = RANGES.find((r) => String(r) === asked.days) ?? 7;
-  const id = person.id, ids = [id, ...(await friendIds(query, id))], zone = person.time_zone;
+  const id = person.id, ids = [id, ...(await friendIds(query, id))], zone = person;
   const today = dayFor(zone), now = weekday(today), monday = addDays(today, -now);
   const other = ids.length === 2 ? ids[1] : ids.slice(1).find((x) => x === asked.with); // only ever someone from the friends list
   const [everyone, s, topics, years, last, stories] = await Promise.all([progress(query, id, ids, zone), stats(query, id, ids, zone, range), subjects(query, id, zone, range), year(query, id, other ? [id, other] : [id], zone), recap(query, id, zone), rings(query, id)]), card = await shown(query, id, last);

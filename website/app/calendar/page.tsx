@@ -17,9 +17,9 @@ const Row = ({ e, when }: { e: Entry; when?: string }) => (
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
   const person = await me();
   if (!person) redirect("/sign-in");
-  const today = dayFor(person.time_zone), asked = (await searchParams).day, day = typeof asked === "string" && isDate(asked) && asked > "2000" && asked < "2100" ? asked : today;
+  const today = dayFor(person), asked = (await searchParams).day, day = typeof asked === "string" && isDate(asked) && asked > "2000" && asked < "2100" ? asked : today;
   const month = monthOf(day), first = month.days[0], last = month.days.at(-1)!, soon = addDays(today, 30);
-  const [entries, ahead, exams, open] = await Promise.all([entriesOf(query, person.id, person.time_zone, today, first, last), entriesOf(query, person.id, person.time_zone, today, today, soon), examsOf(query, person.id, first < today ? first : today), todosOf(query, person.id, today, day)]);
+  const [entries, ahead, exams, open] = await Promise.all([entriesOf(query, person.id, person, today, first, last), entriesOf(query, person.id, person, today, today, soon), examsOf(query, person.id, first < today ? first : today), todosOf(query, person.id, today, day)]);
   const next = exams.find((e) => e.day >= today), here = entries.filter((e) => e.day === day), coming = ahead.filter((e) => e.kind !== "plan" && !e.done).filter((e, i, all) => !e.repeats || all.findIndex((x) => x.kind === "todo" && x.id === e.id) === i), rest = here.filter((e) => e.kind !== "exam" && e.kind !== "todo");
   const todos = open.filter((t) => t.day === day);
   return (

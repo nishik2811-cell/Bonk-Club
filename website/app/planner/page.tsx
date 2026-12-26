@@ -19,7 +19,7 @@ export const maxDuration = 300; // the research goes on after the page has answe
 export default async function Planner({ searchParams }: { searchParams: Promise<{ aim?: string; plan?: string }> }) {
   const person = await me();
   if (!person) redirect("/sign-in");
-  const today = dayFor(person.time_zone), { aim: aimId, plan: planId } = await searchParams;
+  const today = dayFor(person), { aim: aimId, plan: planId } = await searchParams;
   const [going, fresh] = await Promise.all([activePlans(query, person.id, today), newPlan(query, person.id, today)]), plan = [...going, ...(fresh && fresh.state !== "failed" ? [fresh] : [])].find((p) => p.id === planId);
   const about = (p: Plan) => p.state === "working" ? "Being written now" : p.state === "draft" ? "Ready. Look through it, change it, then start it" : !pace(p, today).fits ? "What's left doesn't fit any more: choose what to do" : `${minutesText(pace(p, today).target)} a day until ${shortDay(p.ends_on!)} · ${Math.round(Math.min(1, p.now / (p.count * p.base)) * 100)}% done`;
   const back = <p className="back"><Link href="/planner">← All your plans</Link></p>;

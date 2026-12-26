@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { keepGoal, removeGoal } from "../goal-actions";
+import { keepGoal, removeGoal, removeGoalNow } from "../goal-actions";
 import { seenBy } from "../sees";
 import { GoalForm } from "./goal-form";
 import { daysText, minutesText } from "@/lib/days";
@@ -22,8 +22,8 @@ export function GoalList({ goals, today }: { goals: Goal[]; today: string }) {
             {(g.next || leaving) && (
               <form action={keepGoal} className="waiting">
                 <input type="hidden" name="id" value={g.id} />
-                <span>{g.next ? `From tomorrow: ${about(g.next)}` : "Last day today. Gone tomorrow."}</span>
-                <button className="plain">{g.next ? "Keep as it was" : "Keep it"}</button>
+                <span>{g.next ? `From tomorrow: ${about(g.next)}` : "Removed. It still counts today."}</span>
+                <span className="remove">{leaving && <button className="plain warn" formAction={removeGoalNow}>Remove now</button>}<button className="plain">{g.next ? "Keep as it was" : "Keep it"}</button></span>
               </form>
             )}
             {editing === g.id && (
@@ -31,7 +31,7 @@ export function GoalList({ goals, today }: { goals: Goal[]; today: string }) {
                 <GoalForm goal={g.next ? { ...g, ...g.next } : g} onSaved={() => edit(undefined)} />
                 <div className="edit-more">
                   <button className="plain" type="button" onClick={() => edit(undefined)}>Cancel</button>
-                  {!g.planned && <form action={async (f) => { await removeGoal(f); edit(undefined); }}><input type="hidden" name="id" value={g.id} /><button className="plain warn">{g.is_new ? "Remove" : "Remove from tomorrow"}</button></form>}
+                  {!g.planned && <form action={async (f) => { await removeGoal(f); edit(undefined); }}><input type="hidden" name="id" value={g.id} /><span className="remove"><button className="plain warn">{g.is_new ? "Remove" : "Remove from tomorrow"}</button>{!g.is_new && <button className="plain warn" formAction={async (f) => { await removeGoalNow(f); edit(undefined); }}>Remove now</button>}</span></form>}
                 </div>
               </div>
             )}

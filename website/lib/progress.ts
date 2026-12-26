@@ -1,7 +1,7 @@
 // How everyone is doing: streaks, the week, and today. Always worked out from what was set and what was
 // done, never stored, so filling in yesterday or taking back a tick can't leave a wrong number behind.
 import type { Query } from "./db.ts";
-import { addDays, dayFor, weekday } from "./days.ts";
+import { addDays, dayFor, weekday, type Local } from "./days.ts";
 import { PICTURE } from "./picture.ts";
 import { may } from "./sees.ts";
 
@@ -31,10 +31,10 @@ export const DAYS = `
   days as (select user_id, today, day, count(*)::int as total, (count(*) filter (where done))::int as done from asked group by user_id, today, day)`;
 
 // Says who to look up every time, so nobody's progress is ever sent to someone who isn't their friend by accident.
-export async function progress(q: Query, viewer: string, ids: string[], viewerZone: string, now = new Date()): Promise<Progress[]> {
-  const people = await q<{ id: string; name: string; username: string; picture: string | null; time_zone: string; shows: boolean }>(
-    `select u.id::text, u.name, u.username, ${PICTURE}, u.time_zone, ${may("u.id", "u.sees", "$2::bigint")} as shows from users u where u.email_verified_at is not null and u.id = any($1::bigint[]) order by u.created_at, u.id`, [ids, viewer]);
-  const todays = people.map((p) => dayFor(p.time_zone, now)); // each person's own today
+export async function progress(q: Query, viewer: string, ids: string[], viewerZone: Local, now = new Date()): Promise<Progress[]> {
+  const people = await q<{ id: string; name: string; username: string; picture: string | null; time_zone: string; day_ends: number; shows: boolean }>(
+    `select u.id::text, u.name, u.username, ${PICTURE}, u.time_zone, u.day_ends, ${may("u.id", "u.sees", "$2::bigint")} as shows from users u where u.email_verified_at is not null and u.id = any($1::bigint[]) order by u.created_at, u.id`, [ids, viewer]);
+  const todays = people.map((p) => dayFor(p, now)); // each person's own today
   const viewerToday = dayFor(viewerZone, now), monday = addDays(viewerToday, -weekday(viewerToday));
   const args = [people.map((p) => p.id), todays, viewer];
 

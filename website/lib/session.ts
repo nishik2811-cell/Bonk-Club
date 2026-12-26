@@ -25,7 +25,7 @@ export const wakeNow = () => { woke = 0; return bots(); }; // a bot the admin ju
 export const me = cache(async () => {
   const p = await personFor(query, (await cookies()).get("sid")?.value);
   if (p) await bots().catch((e) => console.error("bots:", e)); // nor may a bot
-  const today = p && dayFor(p.time_zone);
+  const today = p && dayFor(p);
   if (p && p.seen !== today) await query("update users set seen_on = $2 where id = $1", [p.id, today]).catch((e) => console.error("seen:", e));
   if (p) await settle(query, p.id, today!).catch((e) => console.error("plan:", e)); // a plan must never keep anyone out
   return p;

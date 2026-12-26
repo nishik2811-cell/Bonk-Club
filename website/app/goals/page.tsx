@@ -12,7 +12,7 @@ import { me } from "@/lib/session";
 export default async function Goals() {
   const person = await me();
   if (!person) redirect("/sign-in");
-  const today = dayFor(person.time_zone), [goals, aims] = await Promise.all([myGoals(query, person.id, today), aimsOf(query, person.id, person.id)]);
+  const today = dayFor(person), [goals, aims] = await Promise.all([myGoals(query, person.id, today), aimsOf(query, person.id, person.id)]);
   return (
     <>
       <Hero on="goals">

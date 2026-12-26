@@ -73,6 +73,7 @@ alter table sessions add column if not exists paused_seconds int not null defaul
 alter table sessions add column if not exists ended_at timestamptz;
 alter table sessions add column if not exists open boolean not null default false; -- the one timer a person has going
 create unique index if not exists one_open_timer on sessions (user_id) where open;
+alter table users add column if not exists day_ends smallint not null default 4; -- the hour their day turns over
 alter table users add column if not exists focus_minutes int not null default 25;
 alter table users add column if not exists break_minutes int not null default 5;
 alter table users add column if not exists long_break_minutes int not null default 15;

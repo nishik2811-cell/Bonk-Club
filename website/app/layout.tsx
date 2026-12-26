@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter_Tight, JetBrains_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
 import { Boot, BOOT } from "./boot";
+import { Count } from "./count";
 import { Cursor } from "./cursor";
 import { Hits } from "./hits";
 import { ClockPanel } from "./clock-panel";
@@ -27,11 +27,11 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <body>
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />
         <Boot />
-        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} calls={calls} mates={mates} />
+        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} calls={calls} mates={mates} ends={person?.day_ends} />
         <main className="panel">{children}</main>
         {person && <Hits waiting={(await inbox()).hits} />}
         <Cursor />
-        <Analytics />
+        <Count />
       </body>
     </html>
   );

@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { aimsOf } from "@/lib/aims";
+import { dayFor, hourText, LATEST_END } from "@/lib/days";
 import { query } from "@/lib/db";
 import * as friends from "@/lib/friends";
 import * as pictures from "@/lib/picture";
@@ -27,7 +28,7 @@ export async function answer(id: string, what: "ask" | "accept" | "decline" | "u
 }
 export async function hit(id: string, kind: friends.Hit) {
   const p = await who();
-  const why = friends.HITS.includes(kind) ? await friends.hit(query, p.id, p.time_zone, idOf(id), kind) : "gone";
+  const why = friends.HITS.includes(kind) ? await friends.hit(query, p.id, p, idOf(id), kind) : "gone";
   if (!why) {
     await stir(idOf(id));
     const what = await friends.lastWhy(query, p.id, idOf(id));
@@ -40,8 +41,8 @@ export async function takeHits() { return friends.takeHits(query, (await who()).
 
 export type ShareState = { error?: string; saved?: number } | undefined;
 export async function share(_: ShareState, f: FormData): Promise<ShareState> {
-  const p = await who(), now = await profile.facts(query, p.id, p.time_zone);
-  const week = f.get("kind") === "week" ? await recap(query, p.id, p.time_zone) : undefined;
+  const p = await who(), now = await profile.facts(query, p.id, p);
+  const week = f.get("kind") === "week" ? await recap(query, p.id, p) : undefined;
   const offer = profile.offers(now, (await profile.badgesOf(query, p.id)).map((b) => b.badge), (await aimsOf(query, p.id, p.id)).filter((a) => a.fresh), week && !isQuiet(week) ? week : undefined).find((o) => o.kind === f.get("kind"));
   if (!offer) return { error: "Pick something to share." };
   if (!(await profile.share(query, p.id, offer, String(f.get("caption") ?? "")))) return { error: `That's the limit of ${profile.MOST_STORIES} a day.` };
@@ -52,6 +53,15 @@ export async function unshare(id: string) { const p = await who(); await profile
 export async function sawStory(id: string) { await profile.sawStory(query, (await who()).id, idOf(id)); } // no refresh: the ring changes once the viewer is closed
 export async function saveSees(_: ShareState, f: FormData): Promise<ShareState> {
   await query("update users set sees = $2 where id = $1", [(await who()).id, cleanSees(f.get("sees"))]);
+  fresh();
+  return { saved: Date.now() };
+}
+// Never back to yesterday: what they've done today would vanish until the new hour.
+export async function saveDayEnds(_: ShareState, f: FormData): Promise<ShareState> {
+  const p = await who(), day_ends = Number(f.get("hour"));
+  if (!Number.isInteger(day_ends) || day_ends < 0 || day_ends > LATEST_END) return { error: "Pick a time from midnight to noon." };
+  if (dayFor({ ...p, day_ends }) < dayFor(p)) return { error: `Right now that would put you back in yesterday. Change it after ${hourText(day_ends)}.` };
+  await query("update users set day_ends = $2 where id = $1", [p.id, day_ends]);
   fresh();
   return { saved: Date.now() };
 }

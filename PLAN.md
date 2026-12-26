@@ -146,7 +146,7 @@ Inspired by [quynh.moe](https://quynh.moe/): calm, lots of empty space, one big 
 
 - Everyone sets their own goals and picks the days for each one.
 - Study has a daily time target. Every other goal is a one-tap tick.
-- A new goal starts today. Changing or removing one starts tomorrow, so nobody can delete "Gym" at 11pm to save a streak. **(my call)**
+- A new goal starts today, and changing one starts tomorrow. Removing one can start tomorrow or happen now. Past days and time already studied stay either way.
 - The newest bit of time on a goal can be removed, typed in or timed, today or yesterday.
 
 ### Study timer
@@ -206,7 +206,7 @@ Inspired by [quynh.moe](https://quynh.moe/): calm, lots of empty space, one big 
 - Your streak goes up by one for each day you finish everything you had set.
 - Days with nothing set are skipped. They don't add to the streak or break it.
 - Today can't break your streak until the day is over.
-- A day ends at 4am in your own time zone, so late-night studying counts for the right day. **(my call)**
+- A day ends at 4am in your own time zone, so late-night studying counts for the right day. Each person can choose another hour on their profile, from midnight to noon, and the clock says which.
 - You can still fill in yesterday if you forgot to tick something. After that it's locked. **(my call)**
 
 ### Hits (the pokes)

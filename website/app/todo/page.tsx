@@ -18,8 +18,8 @@ const OPEN = 7, AHEAD = 14; // days that always show, and how far it looks for o
 export default async function Page() {
   const person = await me();
   if (!person) redirect("/sign-in");
-  const today = dayFor(person.time_zone), days = Array.from({ length: AHEAD }, (_, i) => addDays(today, i)), last = days[AHEAD - 1];
-  const [list, again, plans, all, items, entries] = await Promise.all([todosOf(query, person.id, today), repeatsOf(query, person.id, days[1], last), activePlans(query, person.id, today), aimsOf(query, person.id, person.id), dayItems(query, person.id, today), entriesOf(query, person.id, person.time_zone, today, today, last)]);
+  const today = dayFor(person), days = Array.from({ length: AHEAD }, (_, i) => addDays(today, i)), last = days[AHEAD - 1];
+  const [list, again, plans, all, items, entries] = await Promise.all([todosOf(query, person.id, today), repeatsOf(query, person.id, days[1], last), activePlans(query, person.id, today), aimsOf(query, person.id, person.id), dayItems(query, person.id, today), entriesOf(query, person.id, person, today, today, last)]);
   const topics = await Promise.all(plans.map((p) => topicsOf(query, p.id))), aims = all.filter((a) => !a.done || a.fresh);
   const todos = [...list, ...again], ticks = items.filter((i) => !i.target_minutes), planned = new Set(plans.flatMap((p) => place(p, today).map((x) => x.day)));
   const shown = days.map((day, i) => ({ day, i, mine: todos.filter((t) => t.day && (i ? t.day === day : t.day <= day)), due: entries.filter((e) => e.day === day && (e.kind === "exam" || e.kind === "homework")) })).filter((d) => d.i < OPEN || d.mine.length || d.due.length || planned.has(d.day));

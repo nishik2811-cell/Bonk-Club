@@ -2,7 +2,7 @@
 // Whoever made it runs it, and can make others admins. Admins ask their friends in, take people out, and change the name and icon.
 // Everyone can ask people in too, if an admin allows it. If whoever runs it leaves, the next admin does, or else whoever joined first.
 import type { Query } from "./db.ts";
-import { dayFor, weekday } from "./days.ts";
+import { dayFor, weekday, type Local } from "./days.ts";
 import { LINK, PAIR, type Link, type Someone } from "./friends.ts";
 import { isPicture, newKey } from "./picture.ts";
 import { progress } from "./progress.ts";
@@ -70,13 +70,13 @@ async function asSeen<T>(me: string, ids: string[], get: (viewer: string, ids: s
   const other = ids.find((i) => i !== me);
   return other ? (await Promise.all([get(me, ids.filter((i) => i !== me)), get(other, [me])])).flat() : get(me, ids);
 }
-export const groupProgress = (q: Query, me: string, ids: string[], zone: string, now = new Date()) => asSeen(me, ids, (v, who) => progress(q, v, who, zone, now));
-export async function groupStats(q: Query, me: string, ids: string[], zone: string, range: number, now = new Date()) {
+export const groupProgress = (q: Query, me: string, ids: string[], zone: Local, now = new Date()) => asSeen(me, ids, (v, who) => progress(q, v, who, zone, now));
+export async function groupStats(q: Query, me: string, ids: string[], zone: Local, range: number, now = new Date()) {
   let days: string[] = [];
   const scores = await asSeen(me, ids, async (v, who) => { const s = await stats(q, v, who, zone, range, now); days = s.days; return s.scores; });
   return { days, scores };
 }
-export const groupYear = async (q: Query, me: string, ids: string[], zone: string, now = new Date()) => Object.fromEntries(await asSeen(me, ids, async (v, who) => Object.entries(await year(q, v, who, zone, now))));
+export const groupYear = async (q: Query, me: string, ids: string[], zone: Local, now = new Date()) => Object.fromEntries(await asSeen(me, ids, async (v, who) => Object.entries(await year(q, v, who, zone, now))));
 // The group's own ranking, from Monday on. Finishing your days counts as much as long hours, so showing up beats cramming once.
 export const POINTS = { hour: 10, day: 10, streak: 7 }; // for an hour studied, for a finished day, and the most a streak adds (1 a day)
 export type Place = { id: string; name: string; rank: number; points: number; minutes: number; byHand: number; full: number; streak: number };
@@ -85,4 +85,4 @@ export function rankThem(scores: Pick<Score, "id" | "name" | "minutes" | "byHand
   const all = scores.map((s) => { const streak = streaks.get(s.id) ?? 0; return { id: s.id, name: s.name, minutes: s.minutes, byHand: s.byHand, full: s.done, streak, points: pointsFor(s.minutes, s.done, streak) }; });
   return all.map((p) => ({ ...p, rank: 1 + all.filter((o) => o.points > p.points).length })).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)); // the same points are the same place
 }
-export const daysThisWeek = (zone: string, now = new Date()) => weekday(dayFor(zone, now)) + 1;
+export const daysThisWeek = (zone: Local, now = new Date()) => weekday(dayFor(zone, now)) + 1;

@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (still) return Response.json({ now: asked, hits: [], focus: still.focus, before: still.before, timer: null, near: await isHere(still.id) });
   const p = await personFor(query, key, "notch");
   if (!p) return Response.json({ error: "not connected" }, { status: 401 });
-  const today = dayFor(p.time_zone);
+  const today = dayFor(p);
   if (what === "start") await timer.startFrom(query, p.id, today, goal);
   else if (what === "pause") await timer.pauseRound(query, p.id);
   else if (what === "resume") await timer.resumeRound(query, p.id);

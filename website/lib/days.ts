@@ -1,12 +1,16 @@
-// A day here ends at 4am where the person lives, so studying at 1am still counts for the evening before.
+// A day here ends at 4am where the person lives, or at the hour they chose, so studying at 1am still counts for the evening before.
 // Days are plain "2026-12-25" text everywhere, which can't drift between time zones.
-export const DAY_ENDS_AT = 4;
+export const DAY_ENDS_AT = 4, LATEST_END = 12; // no later than noon: the hours before it belong to the day before
 
-export function dayFor(timeZone: string, now = new Date()) {
+export type Local = string | { time_zone: string; day_ends: number }; // a time zone alone means 4am
+export const zoneOf = (l: Local) => (typeof l === "string" ? l : l.time_zone);
+export const hourText = (h: number) => (h === 0 ? "midnight" : h === 12 ? "noon" : `${h}am`);
+export function dayFor(local: Local, now = new Date()) {
+  const timeZone = zoneOf(local), ends = typeof local === "string" ? DAY_ENDS_AT : local.day_ends;
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
   const date = `${get("year")}-${get("month")}-${get("day")}`;
-  return Number(get("hour")) < DAY_ENDS_AT ? addDays(date, -1) : date; // read off the local clock, so clock changes don't matter
+  return Number(get("hour")) < ends ? addDays(date, -1) : date; // read off the local clock, so clock changes don't matter
 }
 export function addDays(day: string, n: number) {
   const d = new Date(day + "T00:00:00Z");

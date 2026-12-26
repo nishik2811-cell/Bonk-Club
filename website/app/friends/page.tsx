@@ -20,7 +20,7 @@ export default async function Friends({ searchParams }: { searchParams: Promise<
   const person = await me();
   if (!person) redirect("/sign-in");
   const { group, days } = await searchParams;
-  const [friends, asks, stories, groups, bots, crew, open, hits] = await Promise.all([friendsNow(query, person.id, person.time_zone), requests(query, person.id), rings(query, person.id), myGroups(query, person.id), spareBots(query, person.id), hasCrew(query, person.id), /^\d{1,18}$/.test(group ?? "") ? groupFor(query, person.id, group!) : null, lately(query, person.id, dayFor(person.time_zone))]);
+  const [friends, asks, stories, groups, bots, crew, open, hits] = await Promise.all([friendsNow(query, person.id, person), requests(query, person.id), rings(query, person.id), myGroups(query, person.id), spareBots(query, person.id), hasCrew(query, person.id), /^\d{1,18}$/.test(group ?? "") ? groupFor(query, person.id, group!) : null, lately(query, person.id, dayFor(person))]);
   const invites = groups.filter((g) => !g.joined), mine = groups.filter((g) => g.joined), upTo = mine.findIndex((g) => g.id === open?.id) + 1 || mine.length;
   const studying = friends.filter((f) => f.doing === "studying").length;
   return (
@@ -38,7 +38,7 @@ export default async function Friends({ searchParams }: { searchParams: Promise<
         {friends.length > 0 && <><h2 className="tag soft">Friends</h2><FriendRows friends={friends} rings={Object.fromEntries(stories.map((r) => [r.id, r.fresh ? "fresh" : "seen"]))} />
           {friends.some((f) => !f.cant) && <p className="quiet">You can hit a friend who has something unfinished and isn't focusing. Everyone gets hit once a day at most, so whoever gets there first is the one.</p>}
           <details className="add"><summary>Remove a friend</summary><ul className="people"><More>{friends.map((f) => <li key={f.id}><span>{f.name}</span><Unfriend id={f.id} name={f.name} /></li>)}</More></ul></details>
-          <LatelyHit hits={hits} today={dayFor(person.time_zone)} /></>}
+          <LatelyHit hits={hits} today={dayFor(person)} /></>}
         {(bots.length > 0 || !crew) && <><h2 className="tag soft">Study bots</h2><PeopleRows people={bots.map((b) => ({ ...b, link: "none" as const }))} />
           <p className="quiet">They aren't real people. They study most days, so there's usually someone around, and some of them hit you if you slack off. Unfriend them whenever you like.</p>
           {!crew && <form action={startCrew} className="crew"><button className="small">Start a group with all of them</button></form>}</>}
