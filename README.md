@@ -177,6 +177,8 @@ The [privacy page](https://bonk-club.vercel.app/privacy) has all of it.
 
 ## Credits
 
+The cat first lived on [my portfolio](https://www.nishitakr.com/), and moved in here with a scarf, sunglasses and an umbrella. Some of what it does when it's left alone was inspired by [desksprite](https://github.com/welltilln/desksprite) (MIT).
+
 The paintings are by Henri-Edmond Cross (1856–1910) and out of copyright. The photo of *Almond Trees in Blossom* is by Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 The people in the pictures are made up.
