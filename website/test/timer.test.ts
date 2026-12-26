@@ -109,7 +109,7 @@ test("only your own study goals can be timed, with your own lengths", async () =
   await t.pauseRound(q, b.u); await t.endRound(q, b.u);
   assert.equal((await state(a.u))!.state, "studying", "nobody else can stop it");
 });
-test("started new, a round is New session 1, and any round can be renamed", async () => {
+test("started new, a round is Session 1, and any round can be renamed", async () => {
   const { u, goal } = await student(), names = async () => (await t.todaysRounds(q, u, DAY)).map((r) => r.subject);
   await g.addGoal(q, u, DAY, { title: "Gym", days: 127, targetMinutes: null }); const gym = (await g.myGoals(q, u, DAY)).find((x) => x.title === "Gym")!.id;
   await t.startFrom(q, u, DAY, goal); await t.endRound(q, u); await pass(u, 5);
@@ -117,17 +117,17 @@ test("started new, a round is New session 1, and any round can be renamed", asyn
   await t.startFrom(q, u, DAY, goal); await t.endRound(q, u); await pass(u, 5);
   await t.startFrom(q, u, DAY, gym); await t.endRound(q, u); await pass(u, 5);
   await t.startRound(q, u, DAY, goal, "French"); await t.endRound(q, u); await pass(u, 5); await t.startRound(q, u, DAY, goal, "French"); await t.endRound(q, u);
-  assert.deepEqual(await names(), ["French", "French", "Gym", "New session 2", "New session 1", "New session 1"]);
+  assert.deepEqual(await names(), ["French", "French", "Gym", "Session 2", "Session 1", "Session 1"]);
   const ids = (await t.todaysRounds(q, u, DAY)).map((r) => r.id);
   assert.equal(await t.renameRound(q, u, DAY, ids[5], "  Optics "), true); assert.equal(await t.renameRound(q, u, DAY, ids[0], "Verbs"), true); assert.equal(await t.renameRound(q, u, DAY, ids[2], "Legs"), true);
-  assert.deepEqual(await names(), ["Verbs", "French", "Legs", "New session 2", "Optics", "Optics"], "one session together, others one at a time");
+  assert.deepEqual(await names(), ["Verbs", "French", "Legs", "Session 2", "Optics", "Optics"], "one session together, others one at a time");
   assert.equal(await t.renameRound(q, u, DAY, ids[0], "  "), false); assert.equal(await t.renameRound(q, (await student()).u, DAY, ids[0], "Mine"), false, "nobody else's");
-  await t.startFrom(q, u, DAY, goal); assert.equal((await names())[0], "New session 3");
+  await t.startFrom(q, u, DAY, goal); assert.equal((await names())[0], "Session 3");
 });
 test("a focus session can be for anything, and only you see what it is without a goal", async () => {
   const { u, goal } = await student(), friend = await student();
   await q("update users set sees = 'everyone' where id = $1", [u]).catch(() => {});
-  assert.equal(await t.newName(q, u, DAY, ""), "New session 1");
+  assert.equal(await t.newName(q, u, DAY, ""), "Session 1");
   assert.equal(await t.startRound(q, u, DAY, "", "Edit my video"), true); assert.equal(await t.startRound(q, u, DAY, "", "Two at once"), false);
   let s = (await state(u))!; assert.deepEqual([s.state, s.goal_id, s.subject, s.study], ["studying", null, "Edit my video", false]);
   const [seen] = await t.timersNow(q, friend.u, [u]); assert.deepEqual([seen.timer!.state, seen.timer!.subject], ["studying", ""], "a friend sees no name");
@@ -152,7 +152,8 @@ test("the notch's Start carries on with what was studied last", async () => {
   await t.startFrom(q, u, DAY, goal); assert.equal((await state(u))!.goal_id, goal, "or the one that was picked"); await t.endRound(q, u);
   const theirs = await student(); await t.startFrom(q, theirs.u, DAY, goal); assert.equal(await state(theirs.u), null, "never someone else's");
   const other = String((await q("insert into users (name, email, email_verified_at) values ('T', 'none@example.com', now()) returning id"))[0].id);
-  await t.startFrom(q, other, DAY); assert.equal(await state(other), null, "no study goal: nothing starts");
+  await t.startFrom(q, other, DAY); s = (await state(other))!; assert.deepEqual([s.state, s.goal_id, s.subject], ["studying", null, "Session 1"], "no goal at all: it still starts"); await t.endRound(q, other);
+  await t.startFrom(q, u, DAY, "0"); s = (await state(u))!; assert.deepEqual([s.goal_id, s.subject], [null, "Session 2"], "or none of the goals");
 });
 test("a goal that's ticked off can be timed too, and that never counts as study", async () => {
   const { u, goal } = await student(); await g.addGoal(q, u, DAY, { title: "Gym", days: 127, targetMinutes: null });

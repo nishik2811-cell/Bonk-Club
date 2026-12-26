@@ -15,7 +15,8 @@ export async function POST(req: Request) {
   const p = await personFor(query, key, "notch");
   if (!p) return Response.json({ error: "not connected" }, { status: 401 });
   const today = dayFor(p);
-  if (what === "start") await timer.startFrom(query, p.id, today, goal);
+  const nothing = what === "goals" && !(await timer.studyGoals(query, p.id, today)).length; // no goal to choose, so Start new just starts
+  if (what === "start" || nothing) await timer.startFrom(query, p.id, today, nothing ? "0" : goal);
   else if (what === "pause") await timer.pauseRound(query, p.id);
   else if (what === "resume") await timer.resumeRound(query, p.id);
   else if (what === "end") await timer.endRound(query, p.id);
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
   const { timer: t, now, lengths } = await timer.timerNow(query, p.id);
   const goals = t ? [] : await timer.studyGoals(query, p.id, today), loose = t ? null : await timer.lastLoose(query, p.id, today), before = loose !== null ? loose || "Focus session" : goals[0]?.studied ? goals[0].subject || goals[0].title : null; // what Resume previous goes back to
   const hits = t?.state === "studying" ? [] : await tellHits(query, p.id); // never in the middle of a round
-  if (what !== "look" && what !== "goals") await stir(p.id);
+  if (nothing || (what !== "look" && what !== "goals")) await stir(p.id);
   else if (!t && !hits.length) await saveQuiet(key, p.id, { focus: lengths.focus, before }, asked);
   return Response.json({ now, near: await isHere(p.id), hits, focus: lengths.focus, before, goals: what === "goals" ? goals.map((g) => ({ id: g.id, title: g.title })) : undefined, timer: t && { state: t.state, subject: t.subject, round: t.round, endsAt: t.endsAt } });
 }

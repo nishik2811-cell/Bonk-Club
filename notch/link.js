@@ -44,7 +44,7 @@ module.exports = async (address, show, struck) => {
       const goals = what === "goals" && !d.timer ? d.goals ?? [] : null;
       if (goals?.length === 1) return ask("start:" + goals[0].id); // nothing to choose between
       show(goals?.length ? { ...last, goals } : last);
-      if (!d.timer && (what === "start" || goals?.length === 0)) study(); // no study goal yet: name one there
+      if (!d.timer && (what === "start" || goals?.length === 0)) study(); // it couldn't start: say why there
     } catch {
       if (mine !== turn) return;
       if (last) last.near = false; // no hurrying a site that isn't answering
@@ -78,7 +78,6 @@ module.exports = async (address, show, struck) => {
   ask();
   return (word) => {
     if (word === "connect") { if (!key) connect(); }
-    else if (word === "study") { study(); ask(); }
     else if (/^(goals|start(:\d{1,18})?|pause|resume|end|next|stop)$/.test(word)) ask(word);
   };
 };

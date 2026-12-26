@@ -80,17 +80,18 @@ export const studyGoals = (q: Query, userId: string, today: string) => q<{ id: s
   `select g.id::text, g.title, coalesce(case when l.day = $2::date then l.subject end, '') as subject, l.day is not null as studied, g.target_minutes is not null as study from goals g
    left join lateral (select s.day, s.subject, s.started_at from sessions s join goals o on o.id = s.goal_id where s.user_id = $1 and s.started_at is not null and coalesce(o.line, o.id) = coalesce(g.line, g.id) order by s.started_at desc limit 1) l on true
    where g.user_id = $1 and g.starts_on <= $2::date and (g.ends_on is null or g.ends_on >= $2::date) order by l.started_at desc nulls last, g.target_minutes is null, g.id limit 3`, [userId, today]);
-// Started without a name, on the site or in the notch: "New session 1", then 2, until it's renamed. The gym keeps its own name.
-const NEW = "^New session (\\d{1,4})$";
+// Started without a name, on the site or in Desk Cat: "Session 1", then 2, until it's renamed. The gym keeps its own name.
+const NEW = "^(?:New s|S)ession (\\d{1,4})$"; // they used to be called "New session 1"
 export const newName = async (q: Query, userId: string, day: string, goal: string) => (await q<{ name: string }>(
-  `select 'New session ' || coalesce((select max(substring(subject from '${NEW}')::int) from sessions where user_id = $1 and day = $2::date), 0) + 1 as name where $3 = '' or exists (select 1 from goals where id::text = $3 and user_id = $1 and target_minutes is not null)`, [userId, day, goal]))[0]?.name ?? "";
+  `select 'Session ' || coalesce((select max(substring(subject from '${NEW}')::int) from sessions where user_id = $1 and day = $2::date), 0) + 1 as name where $3 = '' or exists (select 1 from goals where id::text = $3 and user_id = $1 and target_minutes is not null)`, [userId, day, goal]))[0]?.name ?? "";
 // What it was called, if the last thing today had no goal.
 export const lastLoose = async (q: Query, userId: string, today: string) => (await q<{ goal_id: string | null; subject: string | null }>("select goal_id, subject from sessions where user_id = $1 and started_at is not null and day = $2::date order by started_at desc, id desc limit 1", [userId, today])).flatMap((s) => (s.goal_id === null ? [s.subject ?? ""] : []))[0] ?? null;
-// The goal picked in the notch, or whatever was timed last. A goal that is only ticked off never starts by itself the first time.
+// The goal picked in Desk Cat ("0" for none of them), or whatever was timed last. With nothing to go on it's a session of its own: Start always starts.
+// A goal that is only ticked off never starts by itself the first time.
 export async function startFrom(q: Query, userId: string, today: string, goal?: string) {
-  if (goal) return void (await startRound(q, userId, today, goal, await newName(q, userId, today, goal)));
-  const g = await lastWas(q, userId, today);
-  if (g) await startRound(q, userId, today, g.id, g.subject);
+  if (goal && goal !== "0") return void (await startRound(q, userId, today, goal, await newName(q, userId, today, goal)));
+  const g = goal ? undefined : await lastWas(q, userId, today);
+  await startRound(q, userId, today, g?.id ?? "", g ? g.subject : await newName(q, userId, today, ""));
 }
 export async function lastWas(q: Query, userId: string, today: string) {
   const loose = await lastLoose(q, userId, today);
@@ -119,7 +120,7 @@ export const stopRounds = (q: Query, userId: string) =>
 
 // Its time goes with it. The one that's going now stops.
 export const removeRound = async (q: Query, userId: string, day: string, id: string) => (await q("delete from sessions where id = $3 and user_id = $1 and day = $2::date and started_at is not null returning 1", [userId, day, id])).length > 0;
-// Rounds that carried on from the same "New session 1" are one session, so they're renamed together.
+// Rounds that carried on from the same "Session 1" are one session, so they're renamed together.
 // "goal" also moves its time to another goal, or to none with "".
 export async function renameRound(q: Query, userId: string, day: string, id: string, name: string, goal?: string) {
   const to = cleanName(name);

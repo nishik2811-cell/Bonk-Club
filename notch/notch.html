@@ -158,9 +158,9 @@ function keys() {
   const d = doing();
   $("season").hidden = Boolean(picking); $("pause").hidden = !site.linked || Boolean(picking); $("again").hidden = d !== "none" || !site.before || Boolean(picking); $("pin").hidden = Boolean(picking);
   $("end").title = picking ? "Back" : "Close"; $("end").setAttribute("aria-label", $("end").title);
-  $("picks").replaceChildren(...(picking ? [...picking, { title: "Other…" }] : []).map((g) => {
+  $("picks").replaceChildren(...(picking ? [...picking, { id: 0, title: "No goal" }] : []).map((g) => {
     const b = document.createElement("button"); b.textContent = b.title = g.title;
-    b.onclick = () => { picking = null; keys(); tick(); window.notch?.timer(g.id ? "start:" + g.id : "study"); };
+    b.onclick = () => { picking = null; keys(); tick(); window.notch?.timer("start:" + g.id); };
     return b;
   }));
 }

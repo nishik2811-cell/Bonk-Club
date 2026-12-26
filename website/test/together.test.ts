@@ -29,7 +29,7 @@ test("joining late ends when they do, for your own goal, and only counts your ow
   assert.equal(await w.join(q, b, DAY, a), true);
   const [x, y] = [(await state(a))!, (await state(b))!];
   near(x.endsAt, y.endsAt); assert.equal(y.goal_id, await goalOf(b)); assert.equal(x.room, y.room); assert.equal(y.round, x.round);
-  const [r] = await t.todaysRounds(q, b, DAY); assert.equal(r.subject, "New session 1"); assert.ok(r.minutes < 1, "none of the ten minutes before");
+  const [r] = await t.todaysRounds(q, b, DAY); assert.equal(r.subject, "Session 1"); assert.ok(r.minutes < 1, "none of the ten minutes before");
   assert.deepEqual((await w.together(q, a, x)).people.map((p) => [p.name, p.state]), [["Ravi", "studying"]]);
   for (const p of [a, b]) await pass(p, 14.7);
   assert.deepEqual([(await state(a))!.state, (await state(b))!.state], ["break", "break"], "over at the same moment"); near(await seconds(b), 15 * 60, 61);

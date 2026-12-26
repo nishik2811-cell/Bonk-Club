@@ -164,7 +164,8 @@ module.exports = async (win, dir, seasons) => {
   assert(await js("(() => { const x = kitty.state().x; return x <= W / 2 - 111 || x >= W / 2 + 111; })()"), "the cat should not stop behind the buttons");
   const now = await js("kitty.state()"), from = now.x < W / 2 ? 1 : -1;
   await js(`grab(${now.x + from * 110}, 60); Object.assign(held, { r: 9, vx: ${-from * 600}, vy: -60, at: performance.now() }); toss()`);
-  await wait(330); assert((await js("kitty.state()")).snowy, "a thrown ball should leave snow on the cat"); await snap("a-bonk-open");
+  await wait(330); for (let i = 0; i < 20 && !(await js("kitty.state()")).snowy; i++) await wait(100); // a slow computer draws the throw later
+  assert((await js("kitty.state()")).snowy, "a thrown ball should leave snow on the cat"); await snap("a-bonk-open");
 
   await js(`$("pin").click(); setOpen(false)`); assert.equal(await js("open"), true, "pinned, it should stay open");
   await js(`$("pin").click(); setOpen(false)`); assert.equal(await js("open"), false, "unpinned, it should fold up again"); await wait(500);
