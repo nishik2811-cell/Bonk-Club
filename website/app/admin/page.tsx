@@ -22,7 +22,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const [s, people, [all], bots] = await Promise.all([stats(query), members(query, find), query<{ plans: number | null }>("select plans from site"), allBots(query)]), usual = all?.plans ?? PLANS;
   return (
     <>
-      <Hero on="profile"><p className="tag">Only you can open this</p><h1>Admin</h1></Hero>
+      <Hero on="profile" help={false}><p className="tag">Only you can open this</p><h1>Admin</h1></Hero>
       <section className="page">
         <Row of={[["People", s.people], ["New this week", s.fresh], ["Here today", s.today], ["Here this week", s.week]]} />
         <h2 className="tag soft">Everyone&apos;s focus time</h2>
