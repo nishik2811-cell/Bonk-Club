@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/app/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useTransition } from "react";
 import { FanClock, leftOf, type Run } from "./fan-clock";

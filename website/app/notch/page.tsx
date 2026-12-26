@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/app/link";
 import bar from "../art/desk-cat.png";
 import { Hero } from "../hero";
 import { me } from "@/lib/session";

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/app/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { dropDraft, dropTopic, giveRoom, makePlan, mergePlans, stopPlan, talk, tickTopic, usePlan } from "../plan-actions";

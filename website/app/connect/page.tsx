@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { SignInForm } from "../forms";
 import { Door } from "../hero";
 import { googleReady } from "@/lib/google";

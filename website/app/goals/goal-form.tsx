@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/app/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { saveGoal } from "../goal-actions";
 import { DayPicks } from "../day-picks";

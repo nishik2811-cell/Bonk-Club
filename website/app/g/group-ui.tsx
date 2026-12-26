@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/app/link";
 import { startTransition, useActionState, useRef, useState, useTransition } from "react";
 import { askIn, joinGroup, leaveGroup, makeGroup, removeGroup, saveGroup, saveIcon, setAdmin, takeOut } from "../group-actions";
 import { Picture } from "../profile/picture";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { FriendRows } from "../friends/friends-ui";
 import { Race } from "../week/charts";
 import { WeekTable } from "../week/table";

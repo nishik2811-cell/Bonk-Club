@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { notFound } from "next/navigation";
 import { Hero } from "../hero";
 import { Daily } from "../week/charts";

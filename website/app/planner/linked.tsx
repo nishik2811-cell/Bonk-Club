@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import Link from "next/link";
+import Link from "@/app/link";
 
 // Text from the planner, with the names of their other plans turned into links to them.
 export function Linked({ text, plans }: { text: string; plans: { id: string; goal: string }[] }) {

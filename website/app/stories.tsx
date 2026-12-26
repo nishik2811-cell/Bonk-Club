@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/app/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import cloud from "./art/cloud.jpg";

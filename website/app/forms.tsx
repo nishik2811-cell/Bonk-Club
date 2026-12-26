@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/app/link";
 import { useActionState, useEffect, useState } from "react";
 import { MAIL } from "@/lib/site";
 import { confirm, forgot, join, reset, signIn, type FormState } from "./actions";

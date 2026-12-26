@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/app/link";
 import { Door } from "../hero";
 import { APP, MAIL } from "@/lib/site";
 

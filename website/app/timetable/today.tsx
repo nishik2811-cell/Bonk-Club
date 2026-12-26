@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { clock, type Class } from "@/lib/timetable";
 
 // Today's classes, with the one that's on now marked. Without a timetable it's one quiet line.

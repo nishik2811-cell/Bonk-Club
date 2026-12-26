@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { redirect } from "next/navigation";
 import { Hero } from "../hero";
 import { doneCount, Links, PlanToday, shortDay, Topics } from "./parts";

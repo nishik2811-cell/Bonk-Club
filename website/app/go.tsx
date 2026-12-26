@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 // Only then: every page asked for wakes the server up, and going along the menu to the last one used to ask for all ten.
 export function Go(p: React.ComponentProps<typeof Link>) {
   const [near, setNear] = useState(false), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const soon = () => { timer.current = setTimeout(() => setNear(true), 130); }, not = () => clearTimeout(timer.current);
+  const soon = () => { timer.current = setTimeout(() => setNear(true), 130); }, not = () => { clearTimeout(timer.current); setNear(false); }; // or it would be fetched again at every refresh
   return <Link {...p} prefetch={near} onMouseEnter={soon} onMouseLeave={not} onFocus={soon} onBlur={not} onTouchStart={() => setNear(true)}>{p.children}<Going /></Link>;
 }
 function Going() { return useLinkStatus().pending ? <span className="going" /> : null; }

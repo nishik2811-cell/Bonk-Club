@@ -356,7 +356,9 @@ async function hostedDb(url: string): Promise<Query> {
   const pool = new Pool({ connectionString: url.replace(/sslmode=(require|prefer|verify-ca)\b/, "sslmode=verify-full"), /* what pg does anyway, without a warning in the log every time */ max: 5, connectionTimeoutMillis: 10_000, query_timeout: 10_000 });
   pool.on("error", (e) => console.error("Lost an idle database connection:", e.message)); // the database sleeps when quiet; without this the site would crash
   attachDatabasePool(pool); // closes idle connections before Vercel pauses this copy of the site
+  const from = performance.now();
   await setUp(pool);
+  console.log(`Database ready after ${Math.round(performance.now() - from)} ms`); // once for each new copy of the site
   return async (text, params) => (await pool.query(text, params as any[])).rows as any;
 }
 

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/app/link";
 import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState } from "react";
 import { addStep, reachAim, removeAim, removeStep, saveAim, tickStep } from "../aim-actions";
 import { Drop, Mark } from "../day-list";

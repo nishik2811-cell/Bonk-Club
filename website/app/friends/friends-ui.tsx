@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/app/link";
 import { useEffect, useState, useTransition } from "react";
 import { Weapon } from "../drawings";
 import { answer, find, hit } from "../friend-actions";

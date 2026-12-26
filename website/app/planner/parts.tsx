@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { named } from "@/lib/named";
 import { minutesText, shortDay } from "@/lib/days";
 import { pace, paceText, place, timed as byTimer, type Placed, type Plan, type Source, type Topic } from "@/lib/plan";

@@ -23,6 +23,8 @@ async function bots() {
 }
 export const wakeNow = () => { woke = 0; return bots(); }; // a bot the admin just added has its two weeks straight away
 export const me = cache(async () => {
+  const from = performance.now();
+  after(() => { const ms = Math.round(performance.now() - from); if (ms > 300) console.log(`Slow: ${ms} ms until the page was sent`); });
   const p = await personFor(query, (await cookies()).get("sid")?.value);
   if (p) after(() => bots().catch((e) => console.error("bots:", e))); // once the page is sent, so nobody waits for a bot
   const today = p && dayFor(p);
