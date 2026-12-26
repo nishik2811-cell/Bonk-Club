@@ -1,6 +1,6 @@
 "use client";
 import { DayPicks } from "../day-picks";
-import { LectureBox, useLectures } from "../planner/lectures";
+import { LectureBox, LecturesNote, useLectures } from "../planner/lectures";
 import { startTransition, useActionState, useEffect, useOptimistic, useState } from "react";
 import { addTodo, makeExamPlan, moveTodo, paintTodo, removeExam, removeTodo, saveExam, tickTodo } from "../calendar-actions";
 import { Mark } from "../day-list";
@@ -12,13 +12,14 @@ import { COLORS } from "@/lib/named";
 const FEELS = [[3, "Hard"], [2, "Okay"], [1, "Easy"]] as const;
 const submit = (act: (f: FormData) => void) => (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => act(f)); }; // keeps what was typed if something's wrong
 
-function ExamBoxes({ exam, n, day }: { exam?: Exam; n: number; day?: string }) {
+function ExamBoxes({ exam, n, day, children }: { exam?: Exam; n: number; day?: string; children?: React.ReactNode }) {
   return <>
     {exam && <input type="hidden" name={`id-${n}`} value={exam.id} />}
     <label><span>Subject</span><input name={`subject-${n}`} required maxLength={60} defaultValue={exam?.subject} placeholder="Maths" autoComplete="off" /></label>
     <div className="pair"><label><span>Date</span><input name={`day-${n}`} type="date" required defaultValue={exam?.day ?? day} /></label><label><span>Time (optional)</span><input name={`at-${n}`} type="time" defaultValue={exam?.at ?? ""} /></label></div>
     <fieldset><legend>How do you find it?</legend><div className="choices">{FEELS.map(([v, name]) => <label key={v}><input type="radio" name={`feel-${n}`} value={v} defaultChecked={v === (exam?.feel ?? 2)} /><span>{name}</span></label>)}</div></fieldset>
     <label><span>What&apos;s hard about it? (optional)</span><input name={`parts-${n}`} maxLength={160} defaultValue={exam?.parts} placeholder="The topics that trip you up" autoComplete="off" /></label>
+    {children}
     <fieldset><legend>Colour in your calendar</legend><div className="choices colors">{COLORS.map((c) => <label key={c} title={c}><input type="radio" name={`color-${n}`} value={c} defaultChecked={c === (exam?.color ?? COLORS[n % 6])} aria-label={c} /><span className={`c-${c}`} /></label>)}</div></fieldset>
   </>;
 }
@@ -53,11 +54,11 @@ export function ExamPlanForm({ exams, start }: { exams: Exam[]; start?: { level?
       {rows.map(({ n, exam }, i) => (
         <section className="exam" key={n} aria-label={`Exam ${i + 1}`}>
           <input type="hidden" name="row" value={n} />
-          <div className="exam-top"><b>Exam {i + 1}</b>{rows.length > 1 && <button type="button" className="plain" onClick={() => { set(rows.filter((r) => r.n !== n)); if (exam) startTransition(() => removeExam(exam.id)); }}>Remove</button>}</div>
-          <ExamBoxes exam={exam} n={n} />
+          <div className="exam-top"><b>Exam {i + 1}</b>{rows.length > 1 && <button type="button" className="plain" disabled={files.busy} onClick={() => { files.forget(n); set(rows.filter((r) => r.n !== n)); if (exam) startTransition(() => removeExam(exam.id)); }}>Remove</button>}</div>
+          <ExamBoxes exam={exam} n={n}><LectureBox files={files} row={n} /></ExamBoxes>
         </section>))}
       {rows.length < 12 && <button type="button" className="small" onClick={() => set([...rows, { n: Math.max(...rows.map((r) => r.n)) + 1 }])}>Add another exam</button>}
-      <LectureBox files={files} />
+      <LecturesNote />
       <fieldset><legend>The most time you have in a day (optional)</legend><div className="length">
         <label><input name="hours" type="number" inputMode="numeric" min={0} max={16} defaultValue={minutes && Math.floor(minutes / 60)} /><span>hours</span></label>
         <label><input name="minutes" type="number" inputMode="numeric" min={0} max={59} defaultValue={minutes && minutes % 60} /><span>minutes</span></label></div><small>Leave it empty and the planner tells you how long to study each day.</small></fieldset>

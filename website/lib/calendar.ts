@@ -28,10 +28,10 @@ export const examsOf = (q: Query, me: string, from: string) => q<Exam>(`select e
   from exams e where e.user_id = $1 and e.day >= $2::date order by e.day, e.at nulls last, e.id`, [me, from]);
 export async function saveExam(q: Query, me: string, today: string, id: string | null, e: ExamInput) {
   const v = [me, e.subject, e.day, e.at, e.feel, e.parts, e.color];
-  const done = id ? await q("update exams set subject = $2, day = $3::date, at = $4::time, feel = $5, parts = $6, color = $7 where id = $8 and user_id = $1 returning id", [...v, id])
-    : await q("insert into exams (user_id, subject, day, at, feel, parts, color) select $1, $2, $3::date, $4::time, $5, $6, $7 where (select count(*) from exams where user_id = $1 and day >= $8::date) < $9 returning id", [...v, today, MOST_EXAMS]);
+  const done = id ? await q("update exams set subject = $2, day = $3::date, at = $4::time, feel = $5, parts = $6, color = $7 where id = $8 and user_id = $1 returning id::text", [...v, id])
+    : await q("insert into exams (user_id, subject, day, at, feel, parts, color) select $1, $2, $3::date, $4::time, $5, $6, $7 where (select count(*) from exams where user_id = $1 and day >= $8::date) < $9 returning id::text", [...v, today, MOST_EXAMS]);
   if (id && done.length) await rearrange(q, me, today); // a new date moves the plan along with it
-  return done.length > 0;
+  return (done[0]?.id as string | undefined) ?? false;
 }
 export async function removeExam(q: Query, me: string, today: string, id: string) {
   await q("delete from exams where id = $2 and user_id = $1", [me, id]);

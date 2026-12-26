@@ -120,10 +120,10 @@ export function spots(all: Lecture[], base: number, count: number): [number, num
   let sum = 0; const edges = [0, ...share.map((n, i) => { sum += n; return n >= 1 && (share[i + 1] ?? 1) >= 1 ? Math.round(sum) : Math.round(sum * 2) / 2; })];
   return share.map((_, i) => { const from = Math.min(count, Math.floor(edges[i]) + 1); return [from, Math.min(count, Math.max(from, Math.ceil(edges[i + 1])))]; });
 }
-// Which topics each lecture is in, going by its name, or by the start of it with its number, like "L27".
-export function whereIs(all: Lecture[], topics: { topic: string; task: string }[]): number[][] {
+// Which topics each lecture is in (two exams can both have a "Unit 1"), going by its name, or by the start of it with its number, like "L27".
+export function whereIs(all: Lecture[], topics: { topic: string; task: string; exam_id?: string | null }[]): number[][] {
   const words = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, names = all.map((l) => words(l.name)), said = topics.map((t) => words(`${t.topic} ${t.task}`));
-  return names.map((name) => { const short = /^.*?\d\S* /.exec(name)?.[0], keys = short && names.filter((n) => n.startsWith(short)).length === 1 ? [name, short] : [name]; return said.flatMap((s, i) => (keys.some((k) => s.includes(k)) ? [i] : [])); });
+  return names.map((name, i) => { const short = /^.*?\d\S* /.exec(name)?.[0], keys = short && names.filter((n) => n.startsWith(short)).length === 1 ? [name, short] : [name]; return said.flatMap((s, n) => (keys.some((k) => s.includes(k)) && !(all[i].exam && topics[n].exam_id && all[i].exam !== topics[n].exam_id) ? [n] : [])); });
 }
 // How long to study each day to get through them, with a quarter on top for practice and revision. More than 8 hours a day helps nobody.
 export function lectureDay(all: Lecture[], studyDays: number) {

@@ -115,6 +115,14 @@ test("for exams, a subject with more to learn gets more days", async () => {
   const r = (await ai.askForPlan(q, u, d, D(0))) as { id: string }; await ai.draftPlan(q, r.id, d, D(0), await ai.examsAhead(q, u, D(0)));
   const by = (await p.topicsOf(q, r.id)).map((t) => t.exam); assert.deepEqual([by.filter((x) => x === "Maths").length, by.filter((x) => x === "Physics").length], [3, 9]);
 });
+test("a lecture stays with the exam it was added to, whatever the planner thinks", async () => {
+  const u = await person(), ids: string[] = []; for (const s of ["Maths", "Physics"]) ids.push(String(await saveExam(q, u, D(0), null, { subject: s, day: D(12), at: null, feel: 2, parts: "", color: "orange" })));
+  assert.match(ids.join(), /^\d+,\d+$/);
+  const l = (exam: string) => ({ name: "Unit 1", pages: 30, words: 900, text: "", exam }), d = { goal: "Study for my exams", level: "", span: 12, days: 127, minutes: 120, exams: true, lectures: [l(ids[1]), l(ids[0])] }; weights = { lectures: [{ n: 1, hours: 6, hard: 3, subject: 1 }, { n: 2, hours: 2, hard: 1, subject: 1 }] };
+  asks = []; const r = (await ai.askForPlan(q, u, d, D(0))) as { id: string }; await ai.draftPlan(q, r.id, d, D(0), await ai.examsAhead(q, u, D(0)));
+  assert.match(asks.join("\n"), /Lecture 1, for exam 2: Unit 1/); const now = (await p.newPlan(q, u, D(0)))!; assert.deepEqual(now.lectures.map((x) => x.exam), [ids[1], ids[0]]);
+  const by = (await p.topicsOf(q, r.id)).map((t) => t.exam); assert.deepEqual([by.filter((x) => x === "Maths").length, by.filter((x) => x === "Physics").length], [3, 9]);
+});
 test("with no time given, it says how long to study each day and plans with that", async () => {
   const u = await person(), d = { goal: "Physics finals", level: "", span: 14, days: 127, minutes: 0 }, r = (await ai.askForPlan(q, u, d, D(0))) as { id: string }; advice = { minutes: 148, why: "It's about 35 hours." };
   await ai.draftPlan(q, r.id, d, D(0)); const now = (await p.newPlan(q, u, D(0)))!;

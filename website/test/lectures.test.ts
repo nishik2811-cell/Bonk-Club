@@ -78,3 +78,7 @@ test("it knows which topics a lecture is in", () => {
   const t = (task: string) => ({ topic: "x", task }), names = ["L27 FD-1.pdf", "T1 Q. Paper", "Unit 3 SQL", "Unit 3 Joins"].map((name) => ({ name, pages: 9, words: 90, text: "" }));
   assert.deepEqual(whereIs(names, [t("L27, pages 1-9"), t("Do T1 Q Paper"), t("Read Unit 3 joins"), t("L270 and T12")]), [[0], [1], [], [2]]);
 });
+test("two exams can both have a Unit 1", () => {
+  const l = (exam: string) => ({ name: "Unit 1", pages: 9, words: 90, text: "", exam }), t = (exam_id: string) => ({ topic: "Sets", task: "Read Unit 1", exam_id });
+  assert.deepEqual(whereIs([l("1"), l("2")], [t("1"), t("1"), t("2")]), [[0, 1], [2]]);
+});

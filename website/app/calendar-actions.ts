@@ -7,7 +7,7 @@ import * as c from "@/lib/calendar";
 import { cleanColor } from "@/lib/named";
 import { addDays, dayFor } from "@/lib/days";
 import { query } from "@/lib/db";
-import { cleanLectures } from "@/lib/lectures";
+import { cleanLectures, MOST_LECTURES, type Lecture } from "@/lib/lectures";
 import { cleanPlan, examDays, EXAM_WEEKS } from "@/lib/plan";
 import * as ai from "@/lib/planner";
 import { me } from "@/lib/session";
@@ -32,22 +32,23 @@ export async function makeExamPlan(_: GoalState, f: FormData): Promise<GoalState
   const p = await who(), rows = f.getAll("row").map(String).filter((r) => /^\d{1,3}$/.test(r)).slice(0, 12);
   if (!ai.aiReady()) return { error: "The planner isn't switched on yet." };
   if (!rows.length) return { error: "Add at least one exam." };
-  const exams: { id: string | null; e: c.ExamInput }[] = [];
+  const exams: { row: string; id: string | null; e: c.ExamInput }[] = [];
   for (const r of rows) {
     const e = examAt(f, r, p.today), id = text(f, `id-${r}`);
     if (typeof e === "string") return { error: e };
     if (e.day <= p.today || e.day > addDays(p.today, EXAM_WEEKS * 7)) return { error: `The ${e.subject} exam has to be after today, and within ${EXAM_WEEKS} weeks.` };
-    exams.push({ id: id ? idOf(id) : null, e });
+    exams.push({ row: r, id: id ? idOf(id) : null, e });
   }
   const last = exams.map((x) => x.e.day).sort().at(-1)!, span = Math.round((Date.parse(last) - Date.parse(p.today)) / 864e5);
   const d = cleanPlan({ goal: "Study for my exams", level: text(f, "level"), span, days: f.getAll("day").map(Number), minutes: Number(text(f, "hours") || 0) * 60 + Number(text(f, "minutes") || 0) }, p.today);
   if (typeof d === "string") return { error: d };
   if (!examDays(d.days, p.today, last).length) return { error: "None of the days you picked are before your exams." };
-  const want = { ...d, exams: true, lectures: cleanLectures(text(f, "lectures")) }, made = await ai.askForPlan(query, p.id, want, p.today);
+  const want = { ...d, exams: true }, made = await ai.askForPlan(query, p.id, want, p.today);
   if (typeof made === "string") return { error: made };
-  for (const x of exams) await c.saveExam(query, p.id, p.today, x.id, x.e); // only once the plan is on its way, so trying again can't add them twice
+  const lectures: Lecture[] = []; // each stays with the exam it was added to
+  for (const x of exams) { const exam = await c.saveExam(query, p.id, p.today, x.id, x.e); lectures.push(...cleanLectures(text(f, `lectures-${x.row}`)).map((l) => ({ ...l, exam: exam || null }))); } // only once the plan is on its way, so trying again can't add them twice
   const all = await ai.examsAhead(query, p.id, p.today);
-  after(() => ai.draftPlan(query, made.id, want, p.today, all));
+  after(() => ai.draftPlan(query, made.id, { ...want, lectures: lectures.slice(0, MOST_LECTURES) }, p.today, all));
   fresh();
   redirect(`/planner?plan=${made.id}`);
 }

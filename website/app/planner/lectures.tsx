@@ -9,11 +9,12 @@ import { MOST_LECTURES, nameOf, readLecture, type Lecture } from "@/lib/lectures
 export const DriveContext = createContext<DriveKeys>(null);
 
 // Google's sign-in takes the whole tab, so what's on the page is put aside here first and filled in again afterwards.
-type Trip = { form: string; page: string; at: number; ids: string[]; list: Lecture[]; rows: number[]; boxes: [string, string, boolean][] };
+type Mine = Lecture & { row?: number }; // row: the exam it was added to, on a form with several
+type Trip = { form: string; page: string; at: number; ids: string[]; row?: number; list: Mine[]; rows: number[]; boxes: [string, string, boolean][] };
 const TRIP = "lectures", page = () => location.pathname + location.search, formOf = (name: string) => document.querySelector<HTMLFormElement>(`form[data-lectures="${name}"]`);
 const boxesOf = (f: HTMLFormElement | null) => ([...(f?.elements ?? [])] as HTMLInputElement[]).filter((e) => e.name && e.type !== "hidden" && e.type !== "file");
-function leave(form: string, ids: string[], list: Lecture[]) {
-  const f = formOf(form), trip: Trip = { form, page: page(), at: Date.now(), ids, list, rows: [...(f?.querySelectorAll<HTMLInputElement>("[name=row]") ?? [])].map((e) => Number(e.value)), boxes: boxesOf(f).map((e) => [e.name, e.value, e.checked]) };
+function leave(form: string, ids: string[], list: Mine[], row?: number) {
+  const f = formOf(form), trip: Trip = { form, page: page(), at: Date.now(), ids, row, list, rows: [...(f?.querySelectorAll<HTMLInputElement>("[name=row]") ?? [])].map((e) => Number(e.value)), boxes: boxesOf(f).map((e) => [e.name, e.value, e.checked]) };
   sessionStorage.setItem(TRIP, JSON.stringify(trip));
   const go = document.createElement("form"), back = document.createElement("input"); go.method = "post"; go.action = "/auth/classroom"; back.type = "hidden"; back.name = "back"; back.value = trip.page; go.append(back); document.body.append(go); go.submit();
 }
@@ -35,41 +36,49 @@ function fill({ form, boxes }: Trip) {
 }
 
 // The buttons that add lecture files, and the ones added so far. "form" is the name on the form they're for; "rows" hears which exams it had. "had" is what's in the plan already.
+// Where each exam has its own, box(row) is the buttons and files of one exam, and forget(row) is for when that exam goes.
 export function useLectures(form: string, rows?: (n: number[]) => void, had: string[] = []) {
-  const [list, set] = useState<Lecture[]>([]), [reading, read] = useState(0), [problem, say] = useState(""), [opening, open] = useState(false), [classes, showClasses] = useState(false), [listing, showing] = useState(false), [asked, ask] = useState<string[]>(), [trip, came] = useState<Trip>(), keys = use(DriveContext);
-  const take = async (f: File | string, uploaded = false) => {
-    let l = typeof f === "string" ? f : await readLecture(f);
+  const [list, set] = useState<Mine[]>([]), [reading, read] = useState(0), [at, look] = useState<number>(), [problem, say] = useState(""), [opening, open] = useState(false), [classes, showClasses] = useState<{ row?: number }>(), [listing, showing] = useState(false), [asking, ask] = useState<{ ids: string[]; row?: number }>(), asked = asking?.ids, [trip, came] = useState<Trip>(), keys = use(DriveContext);
+  const take = async (f: File | string, row?: number, uploaded = false) => {
+    let l: Mine | string = typeof f === "string" ? f : await readLecture(f);
     if (uploaded && typeof l !== "string" && (f as File).lastModified) l = { ...l, at: (f as File).lastModified }; // a file on their device only knows when it was downloaded
-    if (typeof l === "string") say(l); else set((now) => { const rest = now.filter((x) => x.name !== l.name); if (rest.length >= MOST_LECTURES) { say(`That's ${MOST_LECTURES} lectures, which is the most for one plan.`); return now; } return [...rest, l]; });
+    if (typeof l === "string") say(l); else set((now) => { const mine = { ...l, ...(row !== undefined && { row }) }, rest = now.filter((x) => x.name !== mine.name || x.row !== row); if (rest.length >= MOST_LECTURES) { say(`That's ${MOST_LECTURES} lectures, which is the most for one plan.`); return now; } return [...rest, mine]; });
     read((n) => n - 1);
   };
-  const add = async (files: File[]) => {
-    say(""); read(files.length);
-    for (const f of files) await take(f);
+  const add = async (files: File[], row?: number) => {
+    say(""); look(row); read(files.length);
+    for (const f of files) await take(f, row);
   };
   // What was asked of Google stays until it's here or they leave it out, so a plan is never written without it by accident.
-  const drive = (only: string[] = []) => {
-    say(""); if (!signedIn()) { leave(form, only, list); return open(true); }
-    open(true); ask(only);
-    fromDrive(keys!, read, (f) => take(f, true), only, showing).then((got) => { const rest = only.filter((id) => !got.includes(id)); ask(rest.length ? rest : undefined); }, (e) => say(e instanceof Error ? e.message : "Google didn't answer. Try again.")).finally(() => { open(false); read(0); });
+  const drive = (only: string[] = [], row?: number) => {
+    say(""); look(row); if (!signedIn()) { leave(form, only, list, row); return open(true); }
+    open(true); ask({ ids: only, row });
+    fromDrive(keys!, read, (f) => take(f, row, true), only, showing).then((got) => { const rest = only.filter((id) => !got.includes(id)); ask(rest.length ? { ids: rest, row } : undefined); }, (e) => say(e instanceof Error ? e.message : "Google didn't answer. Try again.")).finally(() => { open(false); read(0); });
   };
   useEffect(() => {
-    const t = comeBack(form); if (t) { set(t.list); ask(t.ids); rows?.(t.rows); came(t); }
+    const t = comeBack(form); if (t) { set(t.list); look(t.row); ask({ ids: t.ids, row: t.row }); rows?.(t.rows); came(t); }
     const again = (e: PageTransitionEvent) => { if (e.persisted) open(false); }; // they pressed Back at Google
     addEventListener("pageshow", again); return () => removeEventListener("pageshow", again);
   }, []);
   useEffect(() => {
     if (!trip) return;
     fill(trip);
-    takeDriveKey().catch(() => null).then((k) => { [...document.querySelectorAll<HTMLElement>(".connect")].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" }); if (k) { keep(k); drive(trip.ids); } else say("Google's sign-in didn't finish. Try it again, with the account that has your lectures."); });
+    takeDriveKey().catch(() => null).then((k) => { [...document.querySelectorAll<HTMLElement>(".connect")].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" }); if (k) { keep(k); drive(trip.ids, trip.row); } else say("Google's sign-in didn't finish. Try it again, with the account that has your lectures."); });
   }, [trip]);
+  const box = (row?: number) => {
+    const mine = list.filter((l) => l.row === row), here = at === row, waits = asking && asking.row === row, other = asking && !waits, late = other ? "Finish the files another exam is waiting for first" : undefined;
+    return {
+      list: mine, problem: here ? problem : "",
+      button: (words: string) => <label className="files">{reading && here ? (words === "+" ? "…" : "Reading…") : words}<input className="sr" type="file" aria-label="Add lecture files" multiple accept=".pdf,.ppt,.pptx" disabled={reading > 0 || opening} onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; if (files.length) add(files, row); }} /></label>,
+      drive: (words: string) => keys && <button type="button" className="files" title={late} disabled={opening || reading > 0 || other} onPointerEnter={() => { getReady().catch(() => {}); }} onFocus={() => { getReady().catch(() => {}); }} onClick={() => drive(asked, row)}>{opening && here && !reading ? "Opening…" : words}</button>,
+      classroom: (words: string) => keys && <button type="button" className="files" title={late} disabled={opening || reading > 0 || other} onClick={() => showClasses({ row })}>{words}</button>,
+      classes: classes && classes.row === row && <Classes most={MOST_LECTURES - had.length - list.length} had={[...had, ...mine.map((l) => l.name)]} close={() => showClasses(undefined)} choose={(ids) => drive(ids, row)} />,
+      chosen: <>{listing && here && createPortal(<p className="google-tip" role="status">{asked?.length === 1 ? "Click the file, then Select" : "Click the first file, hold Shift and click the last, then Select"}</p>, document.body)}{waits && asked && reading === 0 && <div className="connect" role="status"><div><b>{asked.length ? `${asked.length} ${asked.length === 1 ? "file isn't" : "files aren't"} added yet` : "Nothing from Google Drive is added yet"}</b><small>{opening ? "Pick them in Google's list, then Select." : "Still to be picked in Google's list."}</small></div><span className="adds">{!opening && <button type="button" className="small" onClick={() => drive(asked, row)}>Pick them at Google</button>}<button type="button" className="plain" onClick={() => { ask(undefined); say(""); }}>Leave out</button></span></div>}{mine.length > 0 && <ul className="chosen">{mine.map((l) => <li key={l.name}><span>{l.name}</span><small>{l.pages} {l.pages === 1 ? "page" : "pages"}{l.text ? `, ${l.words.toLocaleString("en")} words read` : ". It's only pictures, so the planner can't see what's in it"}</small><button type="button" className="plain" aria-label={`Remove ${l.name}`} onClick={() => set(list.filter((x) => x !== l))}>Remove</button></li>)}</ul>}</>,
+    };
+  };
   return {
-    list, put: set, reading: reading > 0 || Boolean(asked), problem,
-    button: (words: string) => <label className="files">{reading ? (words === "+" ? "…" : "Reading…") : words}<input className="sr" type="file" aria-label="Add lecture files" multiple accept=".pdf,.ppt,.pptx" disabled={reading > 0} onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; if (files.length) add(files); }} /></label>,
-    drive: (words: string) => keys && <button type="button" className="files" disabled={opening || reading > 0} onPointerEnter={() => { getReady().catch(() => {}); }} onFocus={() => { getReady().catch(() => {}); }} onClick={() => drive(asked)}>{opening && !reading ? "Opening…" : words}</button>,
-    classroom: (words: string) => keys && <button type="button" className="files" disabled={opening || reading > 0} onClick={() => showClasses(true)}>{words}</button>,
-    classes: classes && <Classes most={MOST_LECTURES - had.length - list.length} had={[...had, ...list.map((l) => l.name)]} close={() => showClasses(false)} choose={drive} />,
-    chosen: <>{listing && createPortal(<p className="google-tip" role="status">{asked?.length === 1 ? "Click the file, then Select" : "Click the first file, hold Shift and click the last, then Select"}</p>, document.body)}{asked && reading === 0 && <div className="connect" role="status"><div><b>{asked.length ? `${asked.length} ${asked.length === 1 ? "file isn't" : "files aren't"} added yet` : "Nothing from Google Drive is added yet"}</b><small>{opening ? "Pick them in Google's list, then Select." : "Still to be picked in Google's list."}</small></div><span className="adds">{!opening && <button type="button" className="small" onClick={() => drive(asked)}>Pick them at Google</button>}<button type="button" className="plain" onClick={() => { ask(undefined); say(""); }}>Leave out</button></span></div>}{list.length > 0 && <ul className="chosen">{list.map((l) => <li key={l.name}><span>{l.name}</span><small>{l.pages} {l.pages === 1 ? "page" : "pages"}{l.text ? `, ${l.words.toLocaleString("en")} words read` : ". It's only pictures, so the planner can't see what's in it"}</small><button type="button" className="plain" aria-label={`Remove ${l.name}`} onClick={() => set(list.filter((x) => x !== l))}>Remove</button></li>)}</ul>}</>,
+    ...box(), box, put: (l: Lecture[]) => set(l), reading: reading > 0 || Boolean(asked), busy: reading > 0 || opening,
+    forget: (row: number) => { set(list.filter((l) => l.row !== row)); if (asking?.row === row) ask(undefined); },
   };
 }
 // What the teachers posted, by class. It sits outside the page's form, so Enter in the search box doesn't send that.
@@ -106,13 +115,16 @@ function Classes({ most, had, close, choose }: { most: number; had: string[]; cl
       </>}
     </dialog>, document.body);
 }
-export function LectureBox({ files }: { files: ReturnType<typeof useLectures> }) {
+// "row" is the exam they're for, on a form where each has its own.
+export function LectureBox({ files, row }: { files: ReturnType<typeof useLectures>; row?: number }) {
+  const { list, problem, button, classroom, drive, chosen, classes } = files.box(row), many = row !== undefined;
   return (
-    <fieldset><legend>Your lectures (optional)</legend>
-      {files.chosen}<div className="adds">{files.button(files.list.length ? "Add more" : "Add PDFs or PowerPoints")}{files.classroom("Pick from Classroom")}{files.drive("Google Drive")}</div>{files.classes}
-      <input type="hidden" name="lectures" value={JSON.stringify(files.list)} />
-      {files.problem && <p className="problem" role="alert">{files.problem}</p>}
-      <small>Long and hard ones get more of your time. The files stay on your device. The words on their pages go to the AI, so it can plan from them.</small>
+    <fieldset><legend>{many ? "Lectures for this exam (optional)" : "Your lectures (optional)"}</legend>
+      {chosen}<div className="adds">{button(list.length ? "Add more" : "Add PDFs or PowerPoints")}{classroom("Pick from Classroom")}{drive("Google Drive")}</div>{classes}
+      <input type="hidden" name={many ? `lectures-${row}` : "lectures"} value={JSON.stringify(list)} />
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      {!many && <LecturesNote />}
     </fieldset>
   );
 }
+export const LecturesNote = () => <small>Long and hard ones get more of your time. The files stay on your device. The words on their pages go to the AI, so it can plan from them.</small>;

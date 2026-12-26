@@ -95,19 +95,19 @@ export async function finishTalk(q: Query, me: string, today: string, plan: stri
   const p = await theirs(q, me, today, plan);
   if (!p) return false;
   const there = (await others(q, me, today, p.id)).filter((o) => o.id !== merge?.from.id), kept = p.state === "active" ? reached(p) : 0, topics = await topicsOf(q, p.id), chat = await chatOf(q, p.id), last = chat.findLast((c) => c.mine)!.text;
-  let w: Wish; p.lectures = inOrder(p.lectures);
+  let w: Wish; p.lectures = inOrder(p.lectures); const exams = p.exams ? await examsAhead(q, me, today) : [];
   const news = p.lectures.filter((l) => !l.hours).map((l) => l.name);
-  if (news.length) { p.lectures = await weigh(p.lectures, `Goal: ${p.goal}\nThey say: ${last}`, p.exams ? await examsAhead(q, me, today) : []); await q("update plans set lectures = $2::text::jsonb where id = $1", [p.id, JSON.stringify(p.lectures)]); }
+  if (news.length) { p.lectures = await weigh(p.lectures, `Goal: ${p.goal}\nThey say: ${last}`, exams); await q("update plans set lectures = $2::text::jsonb where id = $1", [p.id, JSON.stringify(p.lectures)]); }
   const inIt = whereIs(p.lectures, topics), also = (l: Lecture) => there.find((o) => o.lectures.some((x) => x.name.toLowerCase() === l.name.toLowerCase()));
   if (merge) w = { say: `Okay, I'll put “${merge.from.goal}” into this plan and share the days out again.`, ...merge.to, change: merge.change, goal: null, search: null, order: null, calendar: null };
   else try {
     w = await think([{ role: "system", content: RULES }, { role: "user", content: `${p.exams ? "Plan for exams" : "Plan"}: ${p.goal}
-${p.level ? `Where they started: ${p.level}\n` : ""}${p.exams ? `Exams: ${(await examsAhead(q, me, today)).map((e) => `${e.subject} on ${e.day}`).join(", ")}` : `Length: ${spanText(spanOf(p))}${spanOf(p) < 7 ? `, ${p.starts_on ?? today} to ${addDays(p.starts_on ?? today, spanOf(p) - 1)}. It studies on ${examDays(p.days, p.starts_on ?? today, addDays(p.starts_on ?? today, spanOf(p))).map((d) => `${DAY[weekday(d)]} ${d}`).join(", ") || "none of them"}. It never repeats weekly` : ""}`}
+${p.level ? `Where they started: ${p.level}\n` : ""}${p.exams ? `Exams: ${exams.map((e) => `${e.subject} on ${e.day}`).join(", ")}` : `Length: ${spanText(spanOf(p))}${spanOf(p) < 7 ? `, ${p.starts_on ?? today} to ${addDays(p.starts_on ?? today, spanOf(p) - 1)}. It studies on ${examDays(p.days, p.starts_on ?? today, addDays(p.starts_on ?? today, spanOf(p))).map((d) => `${DAY[weekday(d)]} ${d}`).join(", ") || "none of them"}. It never repeats weekly` : ""}`}
 Their days: ${DAY.filter((_, i) => p.days & (1 << i)).join(", ")}. Most time a day: ${p.minutes} minutes.
 ${p.state === "active" ? `Started on ${p.starts_on}, today is ${today}, ends on ${p.ends_on}. The first ${kept} topics are done or begun.` : "Not started yet."}
 Topics in order:\n${lines(topics, dates(p, today))}
 On their calendar: ${p.calendar === "all" ? "every topic" : topics.flatMap((t, i) => { const c = p.calendar && p.calendar !== "all" && p.calendar.find((c) => c.topic === t.topic); return c ? [`topic ${i + 1}${c.as && ` as "${c.as}"`}`] : []; }).join(", ") || "nothing from this plan"}.
-${p.lectures.length ? `\nLectures, which are what the plan is about, whatever its name could mean:\n${p.lectures.map((l, i) => `${i + 1}. ${lectureText(l)}${news.includes(l.name) ? " (new)" : inIt[i].length ? `, in topic ${inIt[i].slice(0, 12).map((n) => n + 1).join(", ")}` : ", in none of the topics"}${also(l) ? `, also in their plan "${also(l)!.goal}"` : ""}. On its pages: ${brief(l, p.lectures.length * 2)}`).join("\n")}\n` : ""}
+${p.lectures.length ? `\nLectures, which are what the plan is about, whatever its name could mean:\n${p.lectures.map((l, i) => `${i + 1}. ${lectureText(l)}${exams.flatMap((e) => (e.id === l.exam ? [`, for the ${e.subject} exam`] : [])).join("")}${news.includes(l.name) ? " (new)" : inIt[i].length ? `, in topic ${inIt[i].slice(0, 12).map((n) => n + 1).join(", ")}` : ", in none of the topics"}${also(l) ? `, also in their plan "${also(l)!.goal}"` : ""}. On its pages: ${brief(l, p.lectures.length * 2)}`).join("\n")}\n` : ""}
 Also on their days:\n${await around(q, me, today, p.goal_id)}
 ${there.length ? `\n${othersText(there)}\n` : ""}
 The chat so far:\n${chat.slice(-12, -1).map((c) => `${c.mine ? "Them" : "You"}: ${c.text}`).join("\n") || "(nothing yet)"}
