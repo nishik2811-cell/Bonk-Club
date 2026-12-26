@@ -26,4 +26,5 @@ export const PLACES = {
   cat: { name: "Desk Cat", href: "/notch", src: cat, top: "50% 45%", words: "PSPSPSPS", by: by("Pines Along the Shore") },
   profile: { name: "You", href: "/profile", src: profile, top: "50% 50%", words: "MAIN CHARACTER", by: by("La Chaîne des Maures") },
 };
+export const GUIDE = { name: "Guide", href: "/guide", src: cloud, top: "50% 20%", words: "ASK AWAY" };
 export type Place = keyof typeof PLACES;

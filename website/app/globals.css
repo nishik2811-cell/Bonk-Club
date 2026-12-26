@@ -125,7 +125,7 @@ a { color: inherit; text-underline-offset: 3px; }
 
 header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 nav { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; }
-nav[aria-label="Pages"] { flex-wrap: wrap; row-gap: 0; } /* a menu that scrolls sideways hid its last pages in a mid-size window */
+nav[aria-label="Pages"] { flex-wrap: wrap; row-gap: 0; } @media (min-width: 761px) and (max-width: 1430px) { nav[aria-label="Pages"] { column-gap: 13px; } } /* a menu that scrolls sideways hid its last pages in a mid-size window */
 nav a { padding: 6px 0; font: 500 12px var(--mono), monospace; text-transform: uppercase; text-decoration: none; color: var(--soft); }
 nav a { white-space: nowrap; }
 nav a:hover, nav a[aria-current] { color: var(--ink); }

@@ -27,7 +27,7 @@ export default async function Guide({ searchParams }: { searchParams: Promise<{ 
   ], next = todo.findIndex((s) => !s.done), fresh = done < 3 && person.guide < 2;
   return (
     <>
-      <Hero on={on ?? "today"} help={false}>{on ? <><p className="tag">How this works</p><h1>{PLACES[on].name}</h1></> : fresh ? <><p className="tag">Three steps and you&apos;re in</p><h1>Welcome, {person.name}.</h1></> : <><p className="tag">Guide</p><h1>How do I…?</h1></>}</Hero>
+      <Hero>{on ? <><p className="tag">Guide</p><h1>How {on === "profile" ? "your page" : PLACES[on].name} works</h1></> : fresh ? <><p className="tag">Three steps and you&apos;re in</p><h1>Welcome, {person.name}.</h1></> : <><p className="tag">Guide</p><h1>How do I…?</h1></>}</Hero>
       <section className="page">
         {on && <><About on={on} all /><h2 className="big">Everything else</h2></>}
         {!on && fresh && <><ol className="first">{todo.map((s, i) => <li key={s.href} className={s.done ? "done" : undefined}><i aria-hidden="true">{s.done ? "✓" : i + 1}</i><span><b>{s.name}</b><small>{s.done ? "Done" : s.why}</small></span>{!s.done && <Link className={i === next ? "button" : "button small"} href={s.href} aria-label={s.name}>Go</Link>}</li>)}</ol>
