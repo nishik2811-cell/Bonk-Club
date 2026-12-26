@@ -1,7 +1,8 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
 import { Drop } from "../day-list";
-import { removeRound, renameRound, saveLengths, startRound } from "../study-actions";
+import { addTime, removeRound, renameRound, saveLengths, startRound } from "../study-actions";
+import { minutesText } from "@/lib/days";
 import type { Lengths } from "@/lib/timer";
 
 type Goal = { id: string; title: string };
@@ -33,6 +34,20 @@ export function StartForm({ goals, others, offers, minutes, hint }: { goals: Goa
       {goal === "new" && <><div className="length"><label><input name="hours" type="number" inputMode="decimal" min={0.5} max={16} step={0.5} required defaultValue={2} /><span>hours a day</span></label></div><small>Your friends can see it. Change it any time on Goals.</small></>}
       {state?.error && <p className="problem" role="alert">{state.error}</p>}
       <button disabled={busy}>{busy ? "Starting…" : `Start ${minutes} minutes`}</button>
+    </form>
+  );
+}
+// Forgot the timer: what it was and for how long.
+export function AddForm({ goals }: { goals: Goal[] }) {
+  const [said, say] = useState<Awaited<ReturnType<typeof addTime>>>(), [goal, pick] = useState(""), [busy, go] = useTransition();
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = new FormData(form); go(async () => { const r = await addTime(f).catch(() => ({ error: "That didn't save. Check your connection and try again." })); say(r); if (!("error" in r)) form.reset(); }); }}>
+      <label><span>What did you do? (optional)</span><input name="subject" maxLength={80} placeholder="Gym, physics, guitar…" autoComplete="off" /></label>
+      <fieldset><legend>How long?</legend><div className="length"><label><input name="hours" type="number" inputMode="decimal" min={0} max={16} step="any" placeholder="1" /><span>hours</span></label><label><input name="minutes" type="number" inputMode="numeric" min={0} max={960} placeholder="30" /><span>minutes</span></label></div></fieldset>
+      {goals.length > 0 && <fieldset><legend>Counts towards</legend><div className="choices">{[...goals, { id: "", title: "No goal" }].map((g) => <label key={g.id}><input type="radio" name="goal" value={g.id} checked={goal === g.id} onChange={() => pick(g.id)} /><span>{g.title}</span></label>)}</div></fieldset>}
+      <small>{goal ? "It counts for today. Friends can see it was added by hand." : "It goes in today's sessions. Only you see it, and it stays off the leaderboard."}</small>
+      {said?.error ? <p className="problem" role="alert">{said.error}</p> : said?.added ? <p role="status">Added {minutesText(said.added)}.</p> : null}
+      <button disabled={busy}>{busy ? "Adding…" : "Add the time"}</button>
     </form>
   );
 }

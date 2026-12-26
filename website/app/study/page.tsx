@@ -2,7 +2,7 @@ import Link from "@/app/link";
 import { redirect } from "next/navigation";
 import { Hero } from "../hero";
 import { Friends } from "../together";
-import { LengthsForm, Round, StartForm, type Offer } from "./study-forms";
+import { AddForm, LengthsForm, Round, StartForm, type Offer } from "./study-forms";
 import { dayFor, minutesText } from "@/lib/days";
 import { query } from "@/lib/db";
 import { dayItems, myGoals } from "@/lib/goals";
@@ -35,6 +35,7 @@ export default async function Study() {
           : <StartForm goals={timed.map(({ id, title }) => ({ id, title }))} others={goals.filter((g) => !g.target_minutes).map(({ id, title }) => ({ id, title }))} offers={offers} hint={topics[0]?.name} minutes={lengths.focus} />}
         {friends.length > 0 ? <Friends friends={friends} going={Boolean(timer)} mates={mates} /> : <p className="quiet"><Link href="/friends">Add a friend</Link> to focus on the same timer.</p>}
         {rounds.length > 0 && <><h2 className="tag soft">Today's sessions</h2><ul className="rounds">{rounds.map((r) => <Round key={r.id} id={r.id} name={r.subject || r.title} at={r.at} minutes={minutesText(r.minutes)} goal={goalOf(r.line)} goals={goals.map(({ id, title }) => ({ id, title }))} />)}</ul></>}
+        <details className="add"><summary>Forgot the timer? Add your time</summary><AddForm goals={goals.map(({ id, title }) => ({ id, title }))} /></details>
         <details className="add"><summary>Change the lengths: {lengths.focus} min focus, {lengths.rest} min break, {lengths.long} min after 4 rounds</summary><LengthsForm lengths={lengths} /></details>
       </section>
     </>

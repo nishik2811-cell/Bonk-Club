@@ -173,3 +173,16 @@ test("a round can be deleted, by the person it belongs to, and its time goes wit
   assert.equal(await t.removeRound(q, other.u, DAY, r.id), false); assert.equal((await t.todaysRounds(q, u, DAY)).length, 1);
   assert.equal(await t.removeRound(q, u, DAY, r.id), true); assert.deepEqual(await t.todaysRounds(q, u, DAY), []);
 });
+
+test("forgot the timer: time added by hand, for a goal or for anything", async () => {
+  const { u, goal } = await student(), other = await student(), list = () => t.todaysRounds(q, u, DAY);
+  assert.equal(await t.addTime(q, u, DAY, "", " Gym ", 90), true); assert.equal(await t.addTime(q, u, DAY, goal, "", 120), true);
+  assert.deepEqual((await list()).map((r) => [r.subject || r.title, r.minutes, r.at]), [["Study", 120, "by hand"], ["Gym", 90, "by hand"]]);
+  assert.equal(await minutes(u), 120, "the gym had no goal"); assert.equal(await state(u), null, "nothing starts");
+  assert.equal(await t.addTime(q, u, DAY, "", "Too much", 16 * 60 - 209), false); assert.equal(await t.addTime(q, u, DAY, "", "Nothing", 0), false); assert.equal(await t.addTime(q, u, DAY, "", "Half", 1.5), false);
+  assert.equal(await t.addTime(q, u, DAY, other.goal, "", 10), false, "somebody else's goal"); assert.equal(await t.addTime(q, u, DAY, "999999", "", 10), false);
+  const gym = (await list())[1].id;
+  assert.equal(await t.removeRound(q, other.u, DAY, gym), false); assert.equal(await t.renameRound(q, u, DAY, gym, "Swimming", goal), true); assert.equal(await minutes(u), 210);
+  await g.addMinutes(q, u, DAY, DAY, goal, 5); assert.equal((await list()).length, 3, "added on Today, seen on Focus too");
+  assert.equal(await t.removeRound(q, u, DAY, gym), true); assert.equal(await minutes(u), 125);
+});

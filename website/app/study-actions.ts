@@ -47,6 +47,14 @@ export async function control(what: "pause" | "resume" | "end" | "stop" | "next"
   await stir(p.id);
   fresh();
 }
+export async function addTime(f: FormData): Promise<{ error?: string; added?: number }> {
+  const p = await who(), today = dayFor(p), goal = text(f, "goal"), minutes = Math.round((Number(text(f, "hours")) * 60 || 0) + (Number(text(f, "minutes")) || 0));
+  if (!(minutes >= 1)) return { error: "Type how long it was." };
+  const subject = text(f, "subject").trim() || (goal ? "" : await timer.newName(query, p.id, today, ""));
+  if (!/^\d{0,18}$/.test(goal) || !(await timer.addTime(query, p.id, today, goal, subject, minutes))) return { error: "That's more than 16 hours for today, or that goal isn't there any more." };
+  fresh();
+  return { added: minutes };
+}
 export async function removeRound(id: string) {
   const p = await who(), ok = await timer.removeRound(query, p.id, dayFor(p), /^\d{1,18}$/.test(String(id)) ? String(id) : "0");
   await stir(p.id);

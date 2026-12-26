@@ -7,12 +7,13 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   study: { what: "A timer for anything: studying, editing, the gym. It stays beside every page.", answers: [
     ["How do I start a session?", "Type what you're doing, or leave it empty.", "Under *Counts towards*, pick a goal, or *No goal*.", "Press *Start focusing*. After the round you get a break."],
     ["Can I change the 25 minutes?", "Open *Change the lengths* at the bottom of Focus.", "Type your own minutes for studying and breaks.", "Press *Save*. A round that's already going keeps its length."],
+    ["I forgot to start the timer. Can I add the time?", "Open *Forgot the timer? Add your time* on Focus.", "Type what you did and how long it took, like 1.5 hours at the gym.", "Press *Add the time*. If you made a mistake, remove or rename it under *Today's sessions*."],
     ["Do I have to keep the page open?", "No. The round keeps counting if you close it, and stops by itself at the end. *Pause* stops the count. *End* finishes early and keeps the time you did."],
     ["How do I focus with a friend?", "Start your session.", "Under *Focus together*, press *Ask* beside their name. If they're already going, press *Join* instead.", "You're both on the same timer, and each of you gets your own minutes."],
   ] },
   today: { what: "Everything you set for today, your classes, and how your friends are doing.", answers: [
     ["How do I tick something off?", "Press the circle beside it, and press again to undo. A goal with a set time ticks itself once you've put the time in."],
-    ["I studied without the timer. How do I add it?", "Find that goal on Today.", "Type how many minutes in its box.", "Press *Add minutes*. Friends can see it was added by hand."],
+    ["I studied without the timer. How do I add it?", "Find that goal on Today.", "Type how many minutes in its box.", "Press *Add minutes*. Friends can see it was added by hand.", "For anything that isn't a goal, use *Forgot the timer? Add your time* on Focus."],
     ["How do streaks work?", "Finish everything you set for the day and your streak goes up by one. Miss a day and it starts again. Days with nothing set don't count either way."],
     ["I forgot to tick something yesterday", "Open *Yesterday* on the Today page and tick it there. You have until today ends, which is 4am unless you changed it."],
   ] },

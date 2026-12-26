@@ -110,7 +110,7 @@ export async function tick(q: Query, userId: string, today: string, day: string,
 export async function addMinutes(q: Query, userId: string, today: string, day: string, id: string, minutes: number) {
   if (!open(today, day) || !Number.isInteger(minutes) || minutes < 1) return false;
   const made = await q(
-    `insert into sessions (goal_id, day, added_minutes) select g.id, $2::date, $5::int ${mine} and g.target_minutes is not null
+    `insert into sessions (goal_id, user_id, day, added_minutes) select g.id, g.user_id, $2::date, $5::int ${mine} and g.target_minutes is not null
      and coalesce((select sum(s.seconds) / 60 from studied s join goals o on o.id = s.goal_id where o.user_id = $1 and s.day = $2::date), 0) + $5::int <= $6::int returning id`,
     [userId, day, id, 1 << weekday(day), minutes, MOST_MINUTES]);
   return made.length > 0;

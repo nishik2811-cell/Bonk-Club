@@ -80,7 +80,8 @@ alter table users add column if not exists long_break_minutes int not null defau
 -- Every bit of time, typed in or timed. A round is worth at most its planned length, however long it's left.
 create or replace view timed as
   select goal_id, day, coalesce(added_minutes * 60, greatest(0, least(planned_minutes * 60,
-    floor(extract(epoch from coalesce(ended_at, paused_at, now()) - started_at) - paused_seconds)::int))) as seconds from sessions;
+    floor(extract(epoch from coalesce(ended_at, paused_at, now()) - started_at) - paused_seconds)::int))) as seconds, user_id from sessions;
+update sessions s set user_id = g.user_id from goals g where g.id = s.goal_id and s.user_id is null; -- time typed in used to be only the goal's
 -- Only the study. The timer works for the gym or a guitar too, but that time never counts as studying.
 create or replace view studied as select goal_id, day, seconds from timed where exists (select 1 from goals g where g.id = goal_id and g.target_minutes is not null);
 -- Friends. A request is a row nobody has accepted yet; there is only ever one row between two people.

@@ -1,6 +1,7 @@
 // The study timer. One row per round; where someone is in it (studying, paused, on a break, ready for the
 // next round) is always worked out from the times, so nothing has to run while they're away.
 import type { Query } from "./db.ts";
+import { MOST_MINUTES } from "./goals.ts";
 import { may } from "./sees.ts";
 
 export type Lengths = { focus: number; rest: number; long: number };
@@ -118,16 +119,24 @@ export const stopRounds = (q: Query, userId: string) =>
   q(`update sessions set ended_at = started_at + make_interval(secs => paused_seconds + planned_minutes * 60), open = false
      where id = (select id from sessions where user_id = $1 and started_at is not null order by started_at desc, id desc limit 1) and ended_at is null and ${FINISHED}`, [userId]);
 
+// Forgot the timer: today's time, typed in afterwards. For a goal, or for anything at all, like a round.
+export async function addTime(q: Query, userId: string, today: string, goalId: string, subject: string, minutes: number) {
+  if (!Number.isInteger(minutes) || minutes < 1) return false;
+  return (await q(`insert into sessions (goal_id, user_id, day, subject, added_minutes) select g.id, $1::bigint, $3::date, nullif($4, ''), $5::int
+    from (select 1) x left join goals g on g.user_id = $1 and coalesce(g.line, g.id) = (select coalesce(line, id) from goals where id::text = $2) and g.starts_on <= $3::date and (g.ends_on is null or g.ends_on >= $3::date)
+    where ($2 = '' or g.id is not null) and coalesce((select sum(seconds) / 60 from timed where user_id = $1 and day = $3::date), 0) + $5::int <= $6::int returning 1`, [userId, goalId, today, cleanName(subject), minutes, MOST_MINUTES])).length > 0;
+}
+
 // Its time goes with it. The one that's going now stops.
-export const removeRound = async (q: Query, userId: string, day: string, id: string) => (await q("delete from sessions where id = $3 and user_id = $1 and day = $2::date and started_at is not null returning 1", [userId, day, id])).length > 0;
+export const removeRound = async (q: Query, userId: string, day: string, id: string) => (await q("delete from sessions where id = $3 and user_id = $1 and day = $2::date returning 1", [userId, day, id])).length > 0;
 // Rounds that carried on from the same "Session 1" are one session, so they're renamed together.
 // "goal" also moves its time to another goal, or to none with "".
 export async function renameRound(q: Query, userId: string, day: string, id: string, name: string, goal?: string) {
   const to = cleanName(name);
-  return !!to && (await q(`update sessions s set subject = $4, goal_id = case when $5::text is null then s.goal_id when $5 = '' then null else (select g.id from goals g where g.id::text = $5 and g.user_id = $1) end from sessions o where o.id = $3 and o.user_id = $1 and o.day = $2::date and s.user_id = $1 and s.day = o.day and s.started_at is not null
+  return !!to && (await q(`update sessions s set subject = $4, goal_id = case when $5::text is null then s.goal_id when $5 = '' then null else (select g.id from goals g where g.id::text = $5 and g.user_id = $1) end from sessions o where o.id = $3 and o.user_id = $1 and o.day = $2::date and s.user_id = $1 and s.day = o.day
     and (s.id = o.id or (o.subject ~ '${NEW}' and s.subject = o.subject)) and (coalesce($5, '') = '' or exists (select 1 from goals g where g.id::text = $5 and g.user_id = $1)) returning 1`, [userId, day, id, to, goal ?? null])).length > 0;
 }
 export const todaysRounds = (q: Query, userId: string, day: string) => q<{ id: string; line: string | null; title: string; subject: string; study: boolean; minutes: number; at: string }>(
-  `select s.id::text, coalesce(g.line, g.id)::text as line, coalesce(g.title, 'Focus session') as title, coalesce(s.subject, '') as subject, g.target_minutes is not null as study, to_char(s.started_at at time zone u.time_zone, 'HH24:MI') as at,
-     (greatest(0, least(s.planned_minutes * 60, extract(epoch from coalesce(s.ended_at, s.paused_at, now()) - s.started_at) - s.paused_seconds)) / 60)::int as minutes
-   from sessions s left join goals g on g.id = s.goal_id join users u on u.id = s.user_id where s.user_id = $1 and s.day = $2::date and s.started_at is not null order by s.started_at desc`, [userId, day]);
+  `select s.id::text, coalesce(g.line, g.id)::text as line, coalesce(g.title, 'Focus session') as title, coalesce(s.subject, '') as subject, g.target_minutes is not null as study, coalesce(to_char(s.started_at at time zone u.time_zone, 'HH24:MI'), 'by hand') as at,
+     coalesce(s.added_minutes, greatest(0, least(s.planned_minutes * 60, extract(epoch from coalesce(s.ended_at, s.paused_at, now()) - s.started_at) - s.paused_seconds)) / 60)::int as minutes
+   from sessions s left join goals g on g.id = s.goal_id join users u on u.id = s.user_id where s.user_id = $1 and s.day = $2::date order by s.id desc`, [userId, day]);
