@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
 import { changeName, checkPin, deleteAccount, emailNamePin, emailPin } from "../actions";
 import { answer, saveDayEnds, saveSees, share } from "../friend-actions";
 import { removePerson } from "../goal-actions";
@@ -29,7 +29,7 @@ export function UsernameForm({ username, ideas, email }: { username: string; ide
       <small>Friends find you with this, and nobody else can have the same one. Letters, numbers and underscores.</small>
       {ideas.length > 0 && <div className="ideas"><small>These are free:</small>{ideas.map((i) => <button key={i} type="button" className="small" aria-pressed={name === i} onClick={() => type(i)}>{i}</button>)}</div>}
       {state?.error && <p className="problem" role="alert">{state.error}</p>}
-      <div className="send"><button className="small" disabled={busy || name.trim() === username}>{busy ? "Checking…" : "Change it"}</button></div>
+      <div className="send"><button className="small strong" disabled={busy || name.trim() === username}>{busy ? "Checking…" : "Change it"}</button></div>
     </form>
   );
 }
@@ -42,7 +42,7 @@ function NamePin({ name, email, again, send, sending, cancel }: { name: string; 
       <p role="status">{again ? `We sent a PIN to ${email} less than a minute ago. Use that one, or wait a minute for a new one.` : `To check it's you, we sent a PIN to ${email}. It works for 15 minutes. Nothing there? Look in spam.`}</p>
       <label className="pin"><span>PIN to become @{name.trim().replace(/^@/, "").toLowerCase()}</span><input name="pin" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required autoFocus /></label>
       {state?.error && <p className="problem" role="alert">{state.error}</p>}
-      <button className="small" disabled={busy}>{busy ? "Checking…" : "Change it"}</button><button className="plain" type="submit" formAction={send} formNoValidate disabled={sending}>Send a new PIN</button><button className="plain" type="button" onClick={cancel}>Keep my old one</button>
+      <button className="small strong" disabled={busy}>{busy ? "Checking…" : "Change it"}</button><button className="plain" type="submit" formAction={send} formNoValidate disabled={sending}>Send a new PIN</button><button className="plain" type="button" onClick={cancel}>Keep my old one</button>
     </form>
   );
 }
@@ -54,25 +54,28 @@ export function Look() {
   const pick = (v: string) => { set(v); const page = document.documentElement.dataset; if (v) page.look = v; else delete page.look; try { if (v) localStorage.look = v; else delete localStorage.look; } catch {} };
   return <fieldset className="look"><legend>Light or dark</legend><div className="choices">{Object.entries(LOOKS).map(([v, says]) => <label key={v}><input type="radio" name="look" checked={look === v} onChange={() => pick(v)} /><span>{says}</span></label>)}</div></fieldset>;
 }
+// These save as soon as something's picked, so nobody can forget to.
+const Kept = ({ busy, saved }: { busy: boolean; saved?: number }) => <small role="status" className="kept">{busy ? "Saving…" : saved ? "Saved." : ""}</small>;
 export function SeesForm({ sees }: { sees: Sees }) {
   const [state, act, busy] = useActionState(saveSees, undefined);
   return (
-    <form action={act} key={sees}>
+    <form action={act} onChange={(e) => e.currentTarget.requestSubmit()}>
       <SeesField sees={sees} legend="Who can see your streak, hours and badges?" />
       <small>With “Only me” you're off your friends' leaderboards and your groups' graphs too. Each goal has its own setting.</small>
-      <div className="send"><button className="small" disabled={busy}>Save</button>{state?.saved && <small role="status">Saved.</small>}</div>
+      <Kept busy={busy} saved={state?.saved} />
     </form>
   );
 }
 export function DayEndsForm({ hour }: { hour: number }) {
-  const [state, act, busy] = useActionState(saveDayEnds, undefined);
+  const [state, act, busy] = useActionState(saveDayEnds, undefined), [shown, show] = useOptimistic(hour); // back to the old one if it's refused
+  const pick = (v: string) => startTransition(() => { const f = new FormData(); f.set("hour", v); show(Number(v)); act(f); });
   return (
-    <form action={act} id="day-ends">
-      <fieldset><legend>When does your day end?</legend><select aria-label="When does your day end?" name="hour" key={hour} defaultValue={hour}>{Array.from({ length: LATEST_END + 1 }, (_, h) => <option key={h} value={h}>{hourText(h)}{h === DAY_ENDS_AT && " (the usual)"}</option>)}</select></fieldset>
+    <div id="day-ends">
+      <fieldset><legend>When does your day end?</legend><select aria-label="When does your day end?" value={shown} onChange={(e) => pick(e.target.value)}>{Array.from({ length: LATEST_END + 1 }, (_, h) => <option key={h} value={h}>{hourText(h)}{h === DAY_ENDS_AT && " (the usual)"}</option>)}</select></fieldset>
       <small>Anything you do before then still counts for the day before.</small>
-      {state?.error && <p className="problem" role="alert">{state.error}</p>}
-      <div className="send"><button className="small" disabled={busy}>Save</button>{state?.saved && <small role="status">Saved.</small>}</div>
-    </form>
+      {state?.error && !busy && <p className="problem" role="alert">{state.error}</p>}
+      <Kept busy={busy} saved={state?.saved} />
+    </div>
   );
 }
 export function Unfriend({ id, name }: { id: string; name: string }) {

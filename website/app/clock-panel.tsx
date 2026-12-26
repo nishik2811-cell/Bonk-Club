@@ -10,14 +10,16 @@ import { APP } from "@/lib/site";
 import { ROUNDS, timerKey, type Timer } from "@/lib/timer";
 import type { Around, Together } from "@/lib/together";
 
-// Two soft notes: up when a round is done, down when the break is over.
+// Two soft notes when a round is done. A brighter call, twice, when the break is over, since they may have walked off.
+const DONE = [[523, 0], [784, 0.22]], BACK = [0, 1].flatMap((again) => [[659, again], [880, again + 0.16], [1175, again + 0.32]]);
 let audio: AudioContext | undefined;
 function chime(up: boolean) {
   try {
     audio ??= new AudioContext();
-    for (const [i, f] of (up ? [523, 784] : [659, 440]).entries()) {
-      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.22;
-      o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    for (const [f, at] of up ? DONE : BACK) {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+      if (!up) o.type = "triangle";
+      o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(up ? 0.18 : 0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + (up ? 1.1 : 0.7));
       o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 1.2);
     }
   } catch { /* no sound is fine */ }

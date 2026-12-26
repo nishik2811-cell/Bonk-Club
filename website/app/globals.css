@@ -112,7 +112,7 @@ button:hover, .button:hover { background: var(--hot); color: #1a0902; }
 button:disabled { opacity: .55; cursor: default; }
 button.google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: transparent; color: inherit; border: 1px solid var(--line); }
 button.google:hover { border-color: currentColor; }
-button.plain { min-height: 32px; padding: 0; background: none; color: inherit; font: 500 12px var(--mono), monospace; text-transform: uppercase; }
+button.plain { min-height: 32px; padding: 0; background: none; color: inherit; font: 500 12px var(--mono), monospace; text-transform: uppercase; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 button.plain:hover { color: var(--alert); }
 .or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--soft); font-size: 13px; }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
@@ -163,7 +163,8 @@ button.row:hover .mark circle { stroke: var(--ink); }
 .by-hand form:first-child { display: flex; gap: 8px; }
 .tick-row { display: flex; align-items: center; gap: 14px; } .tick-row .row { flex: 1; min-width: 0; } .timing { flex: none; display: flex; align-items: center; gap: 10px; } .by-hand .timing { margin-left: auto; }
 .by-hand input { width: 84px; padding: 7px 10px; }
-button.small { min-height: 40px; padding: 0 14px; font-size: 14px; background: transparent; color: inherit; border: 1px solid var(--line); }
+button.small, .linked a { min-height: 40px; padding: 0 14px; font-size: 14px; background: transparent; color: inherit; border: 1.5px solid color-mix(in srgb, currentColor 55%, transparent); }
+.linked a { display: inline-flex; align-items: center; border-radius: 6px; font-weight: 600; text-decoration: none; } .linked a:hover { border-color: currentColor; }
 button.small:hover { border-color: currentColor; background: transparent; color: inherit; }
 button.danger { color: var(--alert); border-color: currentColor; }
 .earlier { margin-top: 20px; }
@@ -399,6 +400,7 @@ dialog::backdrop { background: #1a0902b3; }
 .add form { padding-top: 10px; }
 .goal-form { gap: 22px; }
 fieldset { border: 0; padding: 0; min-width: 0; }
+.kept { display: block; min-height: 1.5em; margin-top: 8px; }
 #day-ends legend + select { display: block; margin-bottom: 8px; }
 legend { padding: 0; margin-bottom: 8px; font: 500 12px/1.4 var(--mono), monospace; text-transform: uppercase; letter-spacing: .03em; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -79,15 +79,16 @@ export function GroupPeople({ group, me, friends, room }: { group: Group; me: st
 }
 export function GroupSettings({ group }: { group: Group }) {
   const [state, act, busy] = useActionState(saveGroup, undefined), { id, name, picture, adds } = group;
+  const save = (name: string, adds: string) => { const f = new FormData(); f.set("id", id); f.set("name", name); f.set("adds", adds); startTransition(() => act(f)); }; // who can add people saves when it's picked, without a half-typed name
   return (
     <details className="add"><summary>Name, icon and permissions</summary>
       <Picture name={name} picture={picture} save={(f) => saveIcon(id, f)} remove={() => saveIcon(id, null)} note="Everyone in the group sees it." />
-      <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => act(f)); }}>
-        <input type="hidden" name="id" value={id} />
+      <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); save(String(f.get("name")), String(f.get("adds"))); }}>
         <label><span>Name</span><input name="name" required maxLength={40} defaultValue={name} autoComplete="off" /></label>
-        <fieldset><legend>Who can add people?</legend><div className="choices">{([["admins", "Only admins"], ["all", "Everyone in it"]] as const).map(([v, says]) => <label key={v}><input type="radio" name="adds" value={v} defaultChecked={v === adds} /><span>{says}</span></label>)}</div><small>Either way, people can only add their own friends, and only admins can take someone out.</small></fieldset>
+        <div className="send"><button className="small strong" disabled={busy}>Save name</button></div>
+        <fieldset><legend>Who can add people?</legend><div className="choices">{([["admins", "Only admins"], ["all", "Everyone in it"]] as const).map(([v, says]) => <label key={v}><input type="radio" name="adds" value={v} defaultChecked={v === adds} onChange={() => save(name, v)} /><span>{says}</span></label>)}</div><small>Either way, people can only add their own friends, and only admins can take someone out.</small></fieldset>
         {state?.error && <p className="problem" role="alert">{state.error}</p>}
-        <div className="send"><button className="small" disabled={busy}>Save</button>{state?.saved && <small role="status">Saved.</small>}</div>
+        <small role="status" className="kept">{busy ? "Saving…" : state?.saved ? "Saved." : ""}</small>
       </form>
     </details>
   );

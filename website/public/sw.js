@@ -1,7 +1,8 @@
 // Shows notifications while the site is closed, and opens the right page when one is tapped.
+// renotify: a second hit from the same friend takes the first one's place, and still makes a sound.
 self.addEventListener("push", (e) => {
   const n = e.data?.json() ?? {};
-  e.waitUntil(self.registration.showNotification(n.title ?? "Bonk Club", { body: n.body, tag: n.tag, icon: "/icon-192.png", data: n.url }));
+  e.waitUntil(self.registration.showNotification(n.title ?? "Bonk Club", { body: n.body, tag: n.tag, renotify: Boolean(n.tag), icon: "/icon-192.png", data: n.url }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

@@ -13,7 +13,7 @@ export function Round({ id, name, at, minutes, goal, goals }: { id: string; name
     <li><form className="rename" onSubmit={(e) => { e.preventDefault(); save(new FormData(e.currentTarget)); }} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
       <input name="name" aria-label={`New name for ${name}, ${at}`} defaultValue={name} maxLength={80} required autoFocus onFocus={(e) => e.target.select()} autoComplete="off" />
       {goals.length > 0 && <select name="goal" aria-label="Counts towards" defaultValue={goal}>{goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}<option value="">No goal</option></select>}
-      <button className="small" disabled={busy}>{busy ? "Saving…" : "Save"}</button><button type="button" className="plain" onClick={() => setOpen(false)}>Cancel</button>
+      <button className="small strong" disabled={busy}>{busy ? "Saving…" : "Save"}</button><button type="button" className="plain" onClick={() => setOpen(false)}>Cancel</button>
       {failed && <small role="alert">That didn't work. Try again.</small>}
     </form></li>
   );

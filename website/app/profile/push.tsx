@@ -44,8 +44,8 @@ export function Push({ publicKey }: { publicKey: string }) {
   if (!how) return null;
   return (
     <div className="linked"><span>{SAYS[how]}{problem && <small className="problem" role="alert"> {problem}</small>}</span>
-      {how === "off" && <button type="button" className="small" disabled={busy} onClick={turnOn}>{busy ? "Turning on…" : "Turn on"}</button>}
-      {how === "on" && <button type="button" className="plain" disabled={busy} onClick={turnOff}>Turn off</button>}
+      {how === "off" && <button type="button" className="small strong" disabled={busy} onClick={turnOn}>{busy ? "Turning on…" : "Turn on"}</button>}
+      {how === "on" && <button type="button" className="small" disabled={busy} onClick={turnOff}>Turn off</button>}
     </div>
   );
 }
