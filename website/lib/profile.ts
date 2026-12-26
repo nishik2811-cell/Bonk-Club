@@ -3,6 +3,7 @@ import type { Query } from "./db.ts";
 import { PICTURE } from "./picture.ts";
 import { dayFor, minutesText } from "./days.ts";
 import { DAYS } from "./progress.ts";
+import { shown, type Shown, type Week } from "./recap.ts";
 import { may } from "./sees.ts";
 
 export type Facts = { streak: number; best: number; days: number; minutes: number; longest: number; rounds: number; early: boolean; friends: number; done_today: boolean; today: number };
@@ -49,13 +50,14 @@ export const badgesOf = async (q: Query, id: string) =>
 // ---- stories
 export const STORY_HOURS = 24, MOST_STORIES = 10;
 const LIVE = `created_at > now() - interval '${STORY_HOURS} hours'`;
-export type Offer = { kind: string; title: string };
+export type Offer = { kind: string; title: string; week?: Week };
 // What there is to share right now. The words come from here, never from the form, so a story is always true.
-export function offers(f: Facts, badges: string[], reached: { id: string; title: string }[] = []): Offer[] {
+export function offers(f: Facts, badges: string[], reached: { id: string; title: string }[] = [], week?: Week): Offer[] {
   return [
     ...reached.map((a) => ({ kind: `aim-${a.id}`, title: `Reached “${a.title}”` })),
     ...(f.done_today ? [{ kind: "day", title: "Finished everything today" }] : []),
     ...(f.today >= 10 ? [{ kind: "study", title: `Focused for ${minutesText(f.today)} today` }] : []),
+    ...(week ? [{ kind: "week", title: "My last week", week }] : []),
     ...(f.streak >= 2 ? [{ kind: "streak", title: `${f.streak}-day streak` }] : []),
     ...badges.filter((b) => BADGES[b]).reverse().map((b) => ({ kind: b, title: `Earned “${BADGES[b].name}”` })),
   ];
@@ -64,17 +66,18 @@ export async function share(q: Query, id: string, offer: Offer, caption: string)
   const words = caption.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\s+/g, " ").trim().slice(0, 80);
   // Sharing the same thing again replaces it, so nobody's story fills up with copies.
   await q(`delete from stories where user_id = $1 and kind = $2 and ${LIVE}`, [id, offer.kind]);
-  const made = await q(`insert into stories (user_id, kind, title, caption) select $1, $2, $3, nullif($4, '') where (select count(*) from stories where user_id = $1 and ${LIVE}) < $5 returning id`, [id, offer.kind, offer.title, words, MOST_STORIES]);
+  const w = offer.week, week = w && JSON.stringify({ from: w.from, to: w.to, minutes: w.minutes, daily: w.daily, full: w.full, set: w.set, streak: w.streak, gave: w.gave, took: w.took, hit: w.hit } satisfies Week); // and nothing else of it
+  const made = await q(`insert into stories (user_id, kind, title, caption, week) select $1, $2, $3, nullif($4, ''), $6::text::jsonb where (select count(*) from stories where user_id = $1 and ${LIVE}) < $5 returning id`, [id, offer.kind, offer.title, words, MOST_STORIES, week ?? null]);
   return made.length > 0;
 }
 export const unshare = (q: Query, id: string, story: string) => q("delete from stories where id = $2 and user_id = $1", [id, story]);
 
-export type Story = { id: string; kind: string; title: string; caption: string | null; at: number; seen: boolean; by: string[] };
+export type Story = { id: string; kind: string; title: string; caption: string | null; at: number; seen: boolean; by: string[]; week: Shown | null };
 export type Ring = { id: string; name: string; username: string; picture: string | null; mine: boolean; fresh: boolean; stories: Story[] };
 // Yours and your friends', nobody else's. Only you see who has looked at yours.
 export async function rings(q: Query, me: string): Promise<Ring[]> {
-  const rows = await q<Story & { user_id: string; name: string; username: string; picture: string | null }>(
-    `select s.id::text, s.user_id::text, u.name, u.username, ${PICTURE}, s.kind, s.title, s.caption, (extract(epoch from s.created_at) * 1000)::float8 as at,
+  const rows = await q<Omit<Story, "week"> & { week: Week | null; user_id: string; name: string; username: string; picture: string | null }>(
+    `select s.id::text, s.user_id::text, u.name, u.username, ${PICTURE}, s.kind, s.title, s.caption, s.week, (extract(epoch from s.created_at) * 1000)::float8 as at,
        exists (select 1 from story_views v where v.story_id = s.id and v.user_id = $1) as seen,
        case when s.user_id = $1 then coalesce((select json_agg(w.name order by w.name) from story_views v join users w on w.id = v.user_id where v.story_id = s.id), '[]') else '[]' end as by
      from stories s join users u on u.id = s.user_id where s.${LIVE} and (s.user_id = $1 or exists (select 1 from friends f where f.user_id = $1 and f.friend_id = s.user_id)) order by s.created_at, s.id`, [me]);
@@ -82,7 +85,7 @@ export async function rings(q: Query, me: string): Promise<Ring[]> {
   for (const { user_id, name, username, picture, ...s } of rows) {
     let r = all.find((x) => x.id === user_id);
     if (!r) all.push(r = { id: user_id, name, username, picture, mine: user_id === me, fresh: false, stories: [] });
-    r.stories.push(s); r.fresh ||= !s.seen && !r.mine;
+    r.stories.push({ ...s, week: s.week && (await shown(q, me, s.week)) }); r.fresh ||= !s.seen && !r.mine;
   }
   return all.sort((a, b) => Number(b.mine) - Number(a.mine) || Number(b.fresh) - Number(a.fresh) || b.stories.at(-1)!.at - a.stories.at(-1)!.at);
 }

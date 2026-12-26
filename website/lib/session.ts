@@ -21,6 +21,7 @@ async function bots() {
   const hits = await wakeBots(query);
   if (hits.length) after(() => Promise.all(hits.map(async (h) => { await stir(h.to); await tell(query, h.to, { title: `${h.name} ${DID[h.kind]} you`, body: `For ${h.why}. Go study!`, url: "/", tag: `hit-bot-${h.name}` }); })));
 }
+export const wakeNow = () => { woke = 0; return bots(); }; // a bot the admin just added has its two weeks straight away
 export const me = cache(async () => {
   const p = await personFor(query, (await cookies()).get("sid")?.value);
   if (p) await bots().catch((e) => console.error("bots:", e)); // nor may a bot

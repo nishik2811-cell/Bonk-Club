@@ -56,13 +56,13 @@ export async function leave(q: Query, me: string, group: string) {
 // The ones you're in, and the ones waiting for your answer.
 export const myGroups = (q: Query, me: string) => q<GroupRow>(
   `select g.id::text, g.name, g.picture_key as picture, m.joined_at is not null as joined,
-     (select json_agg(u.name order by x.joined_at, u.id) from group_members x join users u on u.id = x.user_id where x.group_id = g.id and x.joined_at is not null and u.id <> $1) as people
+     (select json_agg(u.name order by x.joined_at, u.id) from group_members x join users u on u.id = x.user_id where x.group_id = g.id and x.joined_at is not null and u.id <> $1 and u.banned_at is null) as people
    from group_members m join study_groups g on g.id = m.group_id where m.user_id = $1 and ${SOMEONE_IN} order by g.name, g.id`, [me]).then((all) => all.map((g) => ({ ...g, people: g.people ?? [] })));
 // Null unless you've joined it: being asked in shows you who's there, not how they're doing.
 export async function groupFor(q: Query, me: string, group: string): Promise<Group | null> {
   const [g] = await q<Omit<Group, "people">>(`select g.id::text, g.name, g.picture_key as picture, g.adds, ${OWNS} as owns, ${RUNS} as runs, ${ADDS} as may_add from study_groups g join group_members m on m.group_id = g.id where g.id = $2 and m.user_id = $1 and m.joined_at is not null`, [me, group]);
   if (!g) return null;
-  return { ...g, people: await q<Member>(`select u.id::text, u.name, u.username, m.joined_at is not null as joined, case when u.id = ${OWNER} then 'runs' when m.role > 0 then 'admin' end as role, ${LINK} from group_members m join users u on u.id = m.user_id ${PAIR} where m.group_id = $2 order by m.joined_at nulls last, u.id`, [me, group]) };
+  return { ...g, people: await q<Member>(`select u.id::text, u.name, u.username, m.joined_at is not null as joined, case when u.id = ${OWNER} then 'runs' when m.role > 0 then 'admin' end as role, ${LINK} from group_members m join users u on u.id = m.user_id ${PAIR} where m.group_id = $2 and u.banned_at is null order by m.joined_at nulls last, u.id`, [me, group]) };
 }
 
 // You as the others see you, so your private goals don't count here and everyone in the group gets the same numbers.

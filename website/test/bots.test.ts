@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import * as a from "../lib/auth.ts";
-import { BOTS, hasCrew, roundsOf, spareBots, startCrew, wakeBots } from "../lib/bots.ts";
+import { allBots, BOTS, cleanBot, hasCrew, MOST_BOTS, removeBot, restBot, roundsOf, saveBot, spareBots, startCrew, wakeBots, type BotForm } from "../lib/bots.ts";
 import { addDays, dayFor } from "../lib/days.ts";
 import { localDb, type Query } from "../lib/db.ts";
 import * as f from "../lib/friends.ts";
 import * as g from "../lib/goals.ts";
 import * as groups from "../lib/groups.ts";
 import { badgesOf, facts } from "../lib/profile.ts";
+import { MAIL } from "../lib/site.ts";
 
 const ZONE = "Asia/Kolkata", T = dayFor(ZONE), at = (day: string, time: string) => new Date(`${day}T${time}:00+05:30`);
 let q: Query, n = 0;
@@ -72,6 +73,25 @@ test("Ishaan hits friends who slack off in the evening, once a day, and nobody e
   await q("insert into pokes (from_id, to_id, day, kind) values ($1, $2, $3::date, 'bonk')", [gone, riya, D]);
   assert.deepEqual(await play("19:10"), []); // the same rule as for people: finish your own day first
   await q("update goals set days = 0 where user_id = $1", [riya]); assert.deepEqual(await play("19:10"), [[gone, "Riya"]]);
+});
+const tara: BotForm = { name: "Tara", goal: "Medicine", subjects: "Anatomy, , Physiology\nAnatomy", much: "lots", when: ["20:35", "17:35", "03:00"], hits: true };
+test("the admin can add, change, rest and remove them, and nobody else can", async () => {
+  const u = await person(), cat = (await a.googleSignIn(q, { sub: "cat", email: MAIL, name: "Cat" }, ZONE) as { id: string }).id, now = new Date(Date.now() + 864e5), names = async () => (await allBots(q)).map((b) => b.name);
+  await saveBot(q, u, null, tara); assert.equal((await names()).includes("Tara"), false);
+  assert.equal(await saveBot(q, cat, null, tara, now), null); assert.match((await saveBot(q, cat, null, tara, now))!, /already/); await wakeBots(q, now);
+  const mine = async () => (await allBots(q)).find((b) => b.goal === "Medicine" || b.goal === "Nursing")!, t = await mine(), did = async () => (await q<{ n: number }>("select count(*)::int as n from sessions where user_id = $1", [t.id]))[0].n, had = await did();
+  assert.ok(had > 20, `${had} rounds behind it`); assert.deepEqual([t.username, t.blocks, t.subjects, t.hits], ["tara_bot", ["17:35", "20:35"], ["Anatomy", "Physiology", "Anatomy"], true]);
+  for (let i = 0; i < 200; i++) { const all = roundsOf(t, addDays(T, i)).map((r) => { const [h, m] = r.at.split(":").map(Number); return [h * 60 + m, h * 60 + m + r.minutes]; }); for (const [k, x] of all.entries()) { assert.ok(x[1] <= 1430); if (k) assert.ok(x[0] >= all[k - 1][1], "never two rounds at once"); } }
+  await saveBot(q, u, t.id, { ...tara, name: "Evil" }); await restBot(q, u, t.id, true); await removeBot(q, u, t.id); assert.deepEqual([(await mine()).name, (await mine()).resting], ["Tara", false]);
+  assert.equal(await saveBot(q, cat, t.id, { ...tara, name: "Zoë", goal: "Nursing", much: "little" }), null); const z = await mine(); assert.deepEqual([z.name, z.username, z.much, await did()], ["Zoë", "zoe_bot", "little", had]);
+  assert.equal((await q("select 1 from goals where user_id = $1 and title = 'Nursing' and target_minutes = 50", [t.id])).length, 1); assert.match((await saveBot(q, cat, t.id, { ...tara, name: "Riya" }))!, /already/);
+  await startCrew(q, u); const all = (await f.friendIds(q, u)).length; await restBot(q, cat, t.id, true); assert.equal((await f.friendIds(q, u)).length, all - 1);
+  const later = new Date(now.getTime() + 3 * 864e5); await wakeBots(q, later); assert.equal(await did(), had, "nothing while it rests"); await restBot(q, cat, t.id, false); assert.equal((await f.friendIds(q, u)).length, all);
+  await saveBot(q, cat, u, tara); await restBot(q, cat, u, true); await removeBot(q, cat, u); assert.equal((await q("select 1 from users where id = $1 and banned_at is null and name = 'T'", [u])).length, 1, "only bots");
+  const [riya] = (await allBots(q)).filter((b) => b.name === "Riya"); await removeBot(q, cat, riya.id); await removeBot(q, cat, t.id); await wakeBots(q, later); assert.deepEqual(await names(), ["Ishaan", "Myra"], "one that's removed stays gone");
+  for (const name of ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff"]) await saveBot(q, cat, null, { ...tara, name }); assert.equal((await names()).length, MOST_BOTS); assert.match((await saveBot(q, cat, null, { ...tara, name: "Gg" }))!, /most/);
+  for (const bad of [{ name: "" }, { name: "<b>" }, { name: "李" }, { goal: " " }, { subjects: ", ," }, { when: ["03:00"] }]) assert.equal(typeof cleanBot({ ...tara, ...bad }), "string");
+  for (const b of await allBots(q)) if (b.name.length === 2) await removeBot(q, cat, b.id);
 });
 test("the site isn't handed to a bot", async () => {
   const people = (await q<{ id: string }>("select id::text from users where bot_at is null")).map((p) => p.id); for (const id of people) await a.deleteAccount(q, id);

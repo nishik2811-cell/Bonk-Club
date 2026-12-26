@@ -8,6 +8,7 @@ import { dropNotch } from "@/lib/notch";
 import { stir } from "@/lib/quiet";
 import { me } from "@/lib/session";
 import * as timer from "@/lib/timer";
+import { hangUp } from "@/lib/together";
 
 export type StudyState = { error?: string; saved?: number } | undefined;
 async function who() { const p = await me(); if (!p) redirect("/sign-in"); return p; }
@@ -42,6 +43,7 @@ export async function control(what: "pause" | "resume" | "end" | "stop" | "next"
   else if (what === "end") await timer.endRound(query, p.id);
   else if (what === "stop") await timer.stopRounds(query, p.id);
   else if (what === "next") await timer.nextRound(query, p.id, dayFor(p.time_zone));
+  if (what === "end" || what === "stop") await hangUp(query, p.id);
   await stir(p.id);
   fresh();
 }

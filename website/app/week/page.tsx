@@ -4,12 +4,15 @@ import { Hero } from "../hero";
 import { More } from "../more";
 import { Daily } from "./charts";
 import { Compare } from "./compare";
+import { RecapStory } from "./recap";
 import { WeekTable } from "./table";
 import { Years } from "../year";
 import { addDays, dayFor, minutesText, weekday } from "@/lib/days";
 import { query } from "@/lib/db";
 import { friendIds, type Hit } from "@/lib/friends";
 import { progress } from "@/lib/progress";
+import { rings } from "@/lib/profile";
+import { isQuiet, recap, shown } from "@/lib/recap";
 import { me } from "@/lib/session";
 import { RANGES, stats, subjects, year } from "@/lib/stats";
 
@@ -17,14 +20,14 @@ const HITS: Record<Hit, [string, string]> = { bonk: ["bonk", "bonks"], scratch: 
 const date = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en", { ...o, timeZone: "UTC" }).format(new Date(day + "T12:00:00Z"));
 const short = (day: string) => date(day, { day: "numeric", month: "short" });
 
-export default async function Week({ searchParams }: { searchParams: Promise<{ days?: string; with?: string }> }) {
+export default async function Week({ searchParams }: { searchParams: Promise<{ days?: string; with?: string; recap?: string }> }) {
   const person = await me();
   if (!person) redirect("/sign-in");
   const asked = await searchParams, range = RANGES.find((r) => String(r) === asked.days) ?? 7;
   const id = person.id, ids = [id, ...(await friendIds(query, id))], zone = person.time_zone;
   const today = dayFor(zone), now = weekday(today), monday = addDays(today, -now);
   const other = ids.length === 2 ? ids[1] : ids.slice(1).find((x) => x === asked.with); // only ever someone from the friends list
-  const [everyone, s, topics, years] = await Promise.all([progress(query, id, ids, zone), stats(query, id, ids, zone, range), subjects(query, id, zone, range), year(query, id, other ? [id, other] : [id], zone)]);
+  const [everyone, s, topics, years, last, stories] = await Promise.all([progress(query, id, ids, zone), stats(query, id, ids, zone, range), subjects(query, id, zone, range), year(query, id, other ? [id, other] : [id], zone), recap(query, id, zone), rings(query, id)]), card = await shown(query, id, last);
   everyone.sort((a, b) => Number(b.id === id) - Number(a.id === id) || b.minutes - a.minutes || a.name.localeCompare(b.name));
   const mine = s.scores.find((x) => x.id === id)!, friends = s.scores.filter((x) => x.id !== id).sort((a, b) => a.name.localeCompare(b.name));
   const friend = friends.find((f) => f.id === asked.with) ?? (friends.length === 1 ? friends[0] : undefined); // only ever someone from the friends list
@@ -40,6 +43,7 @@ export default async function Week({ searchParams }: { searchParams: Promise<{ d
         <h1>This week</h1>
       </Hero>
       <section className="page">
+        {!isQuiet(last) && <RecapStory recap={last} card={card} dates={`${short(last.from)} to ${short(last.to)}`} start={asked.recap !== undefined} shared={stories.some((r) => r.mine && r.stories.some((x) => x.week?.from === last.from))} />}
         <WeekTable people={everyone} me={id} now={now} />
 
         <div className="chips">

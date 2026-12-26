@@ -17,6 +17,8 @@ import { friendsNow, lately } from "@/lib/friends";
 import { award, BADGES, badgesOf, facts } from "@/lib/profile";
 import { activePlans, topicsOf } from "@/lib/plan";
 import { progress } from "@/lib/progress";
+import { firstSteps, stepsDone } from "@/lib/guide";
+import { recapReady } from "@/lib/recap";
 import { me } from "@/lib/session";
 import { timerNow } from "@/lib/timer";
 
@@ -28,7 +30,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const today = dayFor(person.time_zone), before = addDays(today, -1);
   await award(query, person.id, await facts(query, person.id, person.time_zone));
   const [items, earlier, goals, [mine], friends, badges, plans, classes, { timer }] = await Promise.all([dayItems(query, person.id, today), dayItems(query, person.id, before), myGoals(query, person.id, today), progress(query, person.id, [person.id], person.time_zone), friendsNow(query, person.id, person.time_zone), badgesOf(query, person.id), activePlans(query, person.id, today), timetableOf(query, person.id), timerNow(query, person.id)]);
-  const [todos, exams, hits] = await Promise.all([todosOf(query, person.id, today), examsOf(query, person.id, today), lately(query, person.id, today)]);
+  const [ready, steps, todos, exams, hits] = await Promise.all([recapReady(query, person.id, today), person.guide < 2 ? firstSteps(query, person.id) : null, todosOf(query, person.id, today), examsOf(query, person.id, today), lately(query, person.id, today)]);
   const topics = await Promise.all(plans.map((p) => topicsOf(query, p.id)));
   const now = minutes(new Intl.DateTimeFormat("en-GB", { timeZone: person.time_zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()));
   const fresh = badges.filter((b) => b.fresh).at(-1)?.badge;
@@ -40,6 +42,8 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     <>
       {top}
       <section className="page">
+        {steps && stepsDone(steps) < 3 && <Link className="note" href="/guide"><b>First steps</b><span>{stepsDone(steps)} of 3 done</span></Link>}
+        {ready && <Link className="note" href="/week?recap"><b>Your week is ready</b><span>Hours, streak and who got bonked</span></Link>}
         {items.length > 0 && <DayList items={items} day={today} timer={timer?.state === "studying" || timer?.state === "paused" ? timer.goal_id ?? "0" : ""} under={Object.fromEntries(plans.map((p, i) => [p.goal_id!, <PlanToday key={p.id} plan={p} topics={topics[i]} today={today} under />]))} ticks={Object.fromEntries(plans.map((p, i) => [p.goal_id!, <DayTick key={p.id} plan={p} topics={topics[i]} today={today} day={today} />]))} />}
         {plans.map((p, i) => !items.some((x) => x.line === p.goal_id) && <PlanToday key={p.id} plan={p} topics={topics[i]} today={today} title />)}
         {!items.length && (goals.length ? <p>Enjoy the day off. Days with nothing set don't break your streak.</p> : <p>Start with one thing you want to keep up. <Link href="/goals">Add your first goal</Link></p>)}

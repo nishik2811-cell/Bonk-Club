@@ -40,8 +40,8 @@ export default async function Friends({ searchParams }: { searchParams: Promise<
           <details className="add"><summary>Remove a friend</summary><ul className="people"><More>{friends.map((f) => <li key={f.id}><span>{f.name}</span><Unfriend id={f.id} name={f.name} /></li>)}</More></ul></details>
           <LatelyHit hits={hits} today={dayFor(person.time_zone)} /></>}
         {(bots.length > 0 || !crew) && <><h2 className="tag soft">Study bots</h2><PeopleRows people={bots.map((b) => ({ ...b, link: "none" as const }))} />
-          <p className="quiet">They aren't real people. They study most days, so there's usually someone around, and one of them hits you if you slack off. Unfriend them whenever you like.</p>
-          {!crew && <form action={startCrew} className="crew"><button className="small">Start a group with all three</button></form>}</>}
+          <p className="quiet">They aren't real people. They study most days, so there's usually someone around, and some of them hit you if you slack off. Unfriend them whenever you like.</p>
+          {!crew && <form action={startCrew} className="crew"><button className="small">Start a group with all of them</button></form>}</>}
         <div className="find"><Search /></div>
         {asks.yours.length > 0 && <><h2 className="tag soft">Waiting for their answer</h2><PeopleRows people={asks.yours.map((p) => ({ ...p, link: "asked" as const }))} /></>}
         <InviteLink link={`${siteUrl()}/join`} />

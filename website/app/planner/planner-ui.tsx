@@ -1,12 +1,15 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { dropDraft, dropTopic, giveRoom, makePlan, stopPlan, talk, tickTopic, usePlan } from "../plan-actions";
+import { dropDraft, dropTopic, giveRoom, makePlan, mergePlans, stopPlan, talk, tickTopic, usePlan } from "../plan-actions";
+import { DayPicks } from "../day-picks";
 import { SeesField } from "../sees";
 import { LectureBox, useLectures } from "./lectures";
 import { Drop, Mark } from "../day-list";
+import { Linked } from "./linked";
 import { shortDay } from "./parts";
-import { EVERY_DAY, minutesText, WEEKDAYS } from "@/lib/days";
+import { EVERY_DAY, minutesText } from "@/lib/days";
 import type { Lecture } from "@/lib/lectures";
 import type { Said } from "@/lib/plan-chat";
 
@@ -22,7 +25,7 @@ export function PlanForm({ start }: { start?: Start }) {
       <fieldset><legend>The most time you have in a day (optional)</legend><div className="length">
         <label><input name="hours" type="number" inputMode="numeric" min={0} max={16} defaultValue={minutes && Math.floor(minutes / 60)} /><span>hours</span></label>
         <label><input name="minutes" type="number" inputMode="numeric" min={0} max={59} defaultValue={minutes && minutes % 60} /><span>minutes</span></label></div><small>Leave it empty and the planner tells you how long to spend each day.</small></fieldset>
-      <fieldset hidden={few}><legend>Which days?</legend><div className="choices days">{WEEKDAYS.map((d, i) => <label key={d}><input type="checkbox" name="day" value={i} defaultChecked={Boolean(days & (1 << i))} aria-label={d} /><span aria-hidden="true">{d.slice(0, 3)}</span></label>)}</div></fieldset>
+      <fieldset hidden={few}><legend>Which days?</legend><DayPicks days={days} /></fieldset>
       <small>What you type goes to a search service and an AI, so leave out names and anything private.</small>
       {state?.error && <p className="problem" role="alert">{state.error}</p>}
       <button type="submit" disabled={busy || files.reading}>{busy ? "Starting…" : "Research and write my plan"}</button>
@@ -36,7 +39,7 @@ export function Waiting({ children }: { children: React.ReactNode }) {
   return <div className="writing" role="status"><i aria-hidden="true" />{children}</div>;
 }
 // Tell the planner what to change. "first" is what it says before anything has been said.
-export function Chat({ plan, first, said, busy, hint, had }: { had: string[]; plan: string; first: string; said: Said[]; busy: boolean; hint: string }) {
+export function Chat({ plan, first, said, busy, hint, had, others }: { others: { id: string; goal: string }[]; had: string[]; plan: string; first: string; said: Said[]; busy: boolean; hint: string }) {
   const [state, act, sending] = useActionState(talk, undefined), [all, add] = useOptimistic(said, (now, text: string) => [...now, { mine: true, text }]), [typed, type] = useState("");
   const sent = useRef<{ text: string; list: Lecture[] }>(undefined), files = useLectures("chat", undefined, had), ready = !(busy || sending) && !files.reading && Boolean(typed.trim() || files.list.length);
   const log = useRef<HTMLDivElement>(null), router = useRouter(), thinking = busy || sending, lost = !thinking && said.at(-1)?.mine;
@@ -49,7 +52,7 @@ export function Chat({ plan, first, said, busy, hint, had }: { had: string[]; pl
     <section className="chat">
       <div className="said" role="log" aria-label="Chat with the planner" tabIndex={0} ref={log}>
         <p>{first}</p>
-        {all.map((s, i) => <p key={i} className={s.mine ? "mine" : undefined}><span className="sr">{s.mine ? "You: " : "Planner: "}</span>{s.text}</p>)}
+        {all.map((s, i) => <p key={i} className={s.mine ? "mine" : undefined}><span className="sr">{s.mine ? "You: " : "Planner: "}</span>{s.mine ? s.text : <Linked text={s.text} plans={others} />}</p>)}
         {thinking && <div className="writing" role="status"><i aria-hidden="true" />{all.at(-1)?.mine ? "Reading that…" : "Changing your plan… It can take a minute or two, and you can leave this page."}</div>}
         {lost && <p>That took too long. Send it again.</p>}
       </div>
@@ -61,6 +64,22 @@ export function Chat({ plan, first, said, busy, hint, had }: { had: string[]; pl
       </form>
       {files.problem && <p className="problem" role="alert">{files.problem}</p>}
       {state?.error && !sending && <p className="problem" role="alert">{state.error}</p>}
+    </section>
+  );
+}
+// The plans that go on beside this one, each a tap away, and the way to make two of them one.
+export type Beside = { id: string; goal: string; about: string; can: boolean };
+export function OtherPlans({ plan, goal, all, wait }: { plan: string; goal: string; all: Beside[]; wait: boolean }) {
+  const [asking, ask] = useState<string>(), [problem, say] = useState<string>(), [busy, go] = useTransition();
+  if (!all.length) return null;
+  return (
+    <section className="beside">
+      <h2 className="tag soft">{all.length === 1 ? "Your other plan" : "Your other plans"}</h2>
+      <ul className="plans">{all.map((o) => <li key={o.id}><Link href={`/planner?plan=${o.id}`}><b>{o.goal}</b><small>{o.about}</small></Link>
+        {o.can && asking !== o.id && <button type="button" className="plain" disabled={wait || busy} onClick={() => { say(undefined); ask(o.id); }}>Merge<span className="sr">: {o.goal}</span></button>}
+        {asking === o.id && <div className="sure"><p>Make “{o.goal}” and “{goal}” one plan? Everything still to do in both is shared out again, with both plans&apos; files and time. What you&apos;ve done stays.</p><button type="button" className="small" disabled={busy || wait} onClick={() => go(async () => { say(await mergePlans(plan, o.id)); })}>{busy ? "Merging…" : "Merge them"}</button><button type="button" className="plain" autoFocus onClick={() => ask(undefined)}>Keep both</button></div>}
+      </li>)}</ul>
+      {problem && <p className="problem" role="alert">{problem}</p>}
     </section>
   );
 }

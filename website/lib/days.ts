@@ -15,6 +15,7 @@ export function addDays(day: string, n: number) {
 }
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const weekday = (day: string) => (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7; // Monday is 0
+export const shortDay = (day: string) => new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day + "T12:00:00Z"));
 export const EVERY_DAY = 127;
 export function daysText(mask: number) {
   if (mask === EVERY_DAY) return "Every day";

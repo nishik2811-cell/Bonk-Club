@@ -8,7 +8,7 @@ import { query } from "@/lib/db";
 import { cleanLectures } from "@/lib/lectures";
 import * as plan from "@/lib/plan";
 import * as ai from "@/lib/planner";
-import { finishTalk, startTalk } from "@/lib/plan-chat";
+import { finishMerge, finishTalk, startMerge, startTalk } from "@/lib/plan-chat";
 import { cleanSees } from "@/lib/sees";
 import { me } from "@/lib/session";
 
@@ -43,6 +43,15 @@ export async function talk(_: GoalState, f: FormData): Promise<GoalState> {
   after(() => finishTalk(query, p.id, p.today, r.plan));
   fresh();
   return { saved: Date.now() };
+}
+export async function mergePlans(here: string, other: string): Promise<string> {
+  const p = await who();
+  if (!ai.aiReady()) return "The planner isn't switched on yet.";
+  const r = await startMerge(query, p.id, p.today, idOf(here), idOf(other));
+  if (typeof r === "string") return r;
+  after(() => finishMerge(query, p.id, p.today, r.plan, r.merge));
+  fresh();
+  redirect(`/planner?plan=${r.plan}`);
 }
 export async function dropDraft() { const p = await who(); await plan.dropDraft(query, p.id); fresh(); redirect("/planner"); }
 export async function stopPlan(id: string) { const p = await who(); await plan.stopPlan(query, p.id, p.today, idOf(id)); fresh(); redirect("/planner"); }

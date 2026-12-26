@@ -4,8 +4,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useTransition } from "react";
 import { FanClock, leftOf, type Run } from "./fan-clock";
 import { control } from "./study-actions";
+import { Mates } from "./together";
 import { APP } from "@/lib/site";
 import { ROUNDS, timerKey, type Timer } from "@/lib/timer";
+import type { Around, Together } from "@/lib/together";
 
 // Two soft notes: up when a round is done, down when the break is over.
 let audio: AudioContext | undefined;
@@ -20,7 +22,7 @@ function chime(up: boolean) {
   } catch { /* no sound is fine */ }
 }
 
-export function ClockPanel({ timer, now, signedIn, notch }: { timer: Timer | null; now: number; signedIn: boolean; notch: boolean }) {
+export function ClockPanel({ timer, now, signedIn, notch, calls, mates }: { timer: Timer | null; now: number; signedIn: boolean; notch: boolean; calls: Around[]; mates?: Together }) {
   const router = useRouter(), here = usePathname(), [busy, go] = useTransition();
   const run = useMemo<Run | null>(() => (timer ? { state: timer.state, endsAt: timer.endsAt, length: timer.length, ahead: now - Date.now() } : null), [timer, now]);
 
@@ -60,20 +62,21 @@ export function ClockPanel({ timer, now, signedIn, notch }: { timer: Timer | nul
   }, [run]);
 
   const press = (what: Parameters<typeof control>[0]) => go(() => control(what));
-  const says = timer && { studying: `${timer.subject || "Focusing"} · round ${timer.round} of ${ROUNDS}`, paused: `Paused · round ${timer.round} of ${ROUNDS}`, break: timer.round === ROUNDS ? "Long break" : "Break", ready: `Round ${timer.round} done` }[timer.state];
+  const says = timer && { studying: `${timer.subject || "Focusing"} · round ${timer.round} of ${ROUNDS}`, paused: `Paused · round ${timer.round} of ${ROUNDS}`, break: timer.round === ROUNDS ? "Long break" : "Break", ready: `Round ${timer.round} done` }[timer.state], lead = mates?.ahead;
   return (
     <aside className="panel clock-panel" data-cursor="EVERY SECOND COUNTS">
       <Link className="tag" href="/">{APP}</Link>
       <FanClock run={run} />
       {signedIn && (
         <div className="run" aria-live="polite">
-          {timer ? <p className="tag">{says}</p> : here === "/study" ? <button form="start">Start focusing</button> : <Link className="button" href="/study">Start focusing</Link>}
+          {timer ? <p className="tag">{lead && timer.state !== "paused" ? `${lead.name ?? "Someone"} started round ${lead.round}` : says}</p> : here === "/study" ? <button form="start">Start focusing</button> : <Link className="button" href="/study">Start focusing</Link>}
           {timer && <div className="buttons">
             {timer.state === "studying" && <button disabled={busy} onClick={() => press("pause")}>Pause</button>}
             {timer.state === "paused" && <button disabled={busy} onClick={() => press("resume")}>Carry on</button>}
             {(timer.state === "studying" || timer.state === "paused") && <button className="small" disabled={busy} onClick={() => press("end")}>End</button>}
-            {(timer.state === "break" || timer.state === "ready") && <><button disabled={busy} onClick={() => press("next")}>{timer.state === "break" ? "Skip break" : `Start round ${timer.next}`}</button><button className="small" disabled={busy} onClick={() => press("stop")}>I'm done</button></>}
+            {(timer.state === "break" || timer.state === "ready") && <><button disabled={busy} onClick={() => press("next")}>{lead ? `Join, ${lead.left} min left` : timer.state === "break" ? "Skip break" : `Start round ${timer.next}`}</button><button className="small" disabled={busy} onClick={() => press("stop")}>I'm done</button></>}
           </div>}
+          {mates && <Mates mates={mates} calls={calls} />}
         </div>
       )}
     </aside>

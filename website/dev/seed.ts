@@ -10,12 +10,13 @@ import * as g from "../lib/goals.ts";
 import * as groups from "../lib/groups.ts";
 import * as p from "../lib/profile.ts";
 import { MAIL } from "../lib/site.ts";
+import * as t from "../lib/timetable.ts";
 
 const q = await localDb(process.argv[2]), zone = "Asia/Kolkata", today = dayFor(zone), ago = (n: number) => addDays(today, -n);
 const wave = (n: number) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; // the same "random" numbers every time
 async function person(name: string) {
   const id = String(await a.register(q, { name, email: `${name.split(" ")[0].toLowerCase()}@example.com`, password: "test horse 42", timeZone: zone }));
-  await a.confirmEmail(q, (await a.emailToken(q, id, "confirm", 48))!); await a.setUsername(q, id, name.split(" ")[0].toLowerCase() + "_t");
+  await a.confirmEmail(q, (await a.emailToken(q, id, "confirm", 48))!); await a.setUsername(q, id, name.toLowerCase().replace(" ", "_"));
   return id;
 }
 const goal = async (id: string, from: number, title: string, targetMinutes: number | null, days = 127) => { await g.addGoal(q, id, ago(from), { title, days, targetMinutes }); return (await g.myGoals(q, id, ago(from))).find((x) => x.title === title)!.id; };
@@ -24,7 +25,7 @@ const round = (id: string, goalId: string, back: number, at: string, minutes: nu
 async function studyDays(id: string, goalId: string, from: number, to: number, base: number, subjects: string[]) {
   for (let d = from; d >= to; d--) { const rounds = Math.max(0, Math.round(base + wave(d + base * 7) * 4 - 1)); for (let r = 0; r < rounds; r++) await round(id, goalId, d, `${String(9 + r).padStart(2, "0")}:05`, 25, subjects[(d + r) % subjects.length]); }
 }
-const [asha, ravi, meera, kabir, zoya, dev] = [await person("Asha Test"), await person("Ravi Test"), await person("Meera Test"), await person("Kabir Test"), await person("Zoya Test"), await person("Dev Test")];
+const [asha, ravi, meera, kabir, zoya, dev] = [await person("Asha Rao"), await person("Ravi Nair"), await person("Meera Shah"), await person("Kabir Khan"), await person("Zoya Ali"), await person("Dev Menon")];
 // The site's own account, which has the admin page.
 const cat = (await a.googleSignIn(q, { sub: "site", email: MAIL, name: "Bong Cat" }, zone)) as { id: string }; await a.resetPassword(q, (await a.emailToken(q, cat.id, "reset", 1))!, "test horse 42");
 const aStudy = await goal(asha, 40, "Study", 100), aGym = await goal(asha, 40, "Gym", null);
@@ -56,11 +57,17 @@ await q(`with u as (insert into users (name, email, username, email_verified_at,
 await f.ask(q, zoya, asha); // waiting for Asha's answer; Dev is a stranger
 await q("insert into sessions (goal_id, user_id, day, subject, round, planned_minutes, started_at, open) values ($1, $2, $3::date, 'French verbs', 2, 25, now() - interval '9 minutes', true)", [mStudy, meera, today]);
 await q("insert into pokes (from_id, to_id, day, kind) values ($5, $3, $4::date, 'scratch'), ($1, $3, $4::date, 'bonk'), ($2, $3, $4::date, 'slipper')", [ravi, kabir, asha, today, meera]);
+await q("update users set guide = 2 where id <> $1", [zoya]); // Zoya is the new one
+const sunday = addDays(today, -weekday(today) - 1); // last week, for the recap
+await q("insert into pokes (from_id, to_id, day, kind, seen_at) values ($1, $2, $4::date, 'bonk', now()), ($1, $2, $4::date - 2, 'scratch', now()), ($1, $3, $4::date - 3, 'slipper', now()), ($3, $2, $4::date - 4, 'bonk', now()), ($2, $1, $4::date - 1, 'bonk', now())", [asha, ravi, kabir, sunday]);
 for (const x of [asha, ravi, meera, kabir]) await p.award(q, x, await p.facts(q, x, zone));
 await q("update badges set earned_at = now() - interval '3 days' where not (user_id = $1 and badge = 'streak-7')", [asha]);
 await p.share(q, kabir, { kind: "streak", title: "13-day streak" }, "legs are gone"); await p.share(q, meera, { kind: "early", title: "Earned “Early bird”" }, "5am. never again");
 for (const [subject, day, at, feel, parts, color] of [["Maths", 9, "10:00", 3, "Integration, probability", "pink"], ["Physics", 13, "14:00", 2, "", "blue"], ["English", 16, null, 1, "", "yellow"]] as const) await c.saveExam(q, asha, today, null, { subject, day: addDays(today, day), at, feel, parts, color });
 for (const [title, day] of [["Print the hall ticket", 6], ["Return the library books", -1], ["Ask Ravi for the Physics notes", null]] as const) await c.addTodo(q, asha, title, day === null ? "" : addDays(today, day), today);
+const lesson = (day: number, from: number, to: number, name: string, room: string, teacher = "", kind: t.Kind = "lecture") => ({ day, from: from * 60, to: to * 60, name, kind, teacher, room });
+await t.saveTimetable(q, asha, t.cleanClasses([0, 1, 2, 3, 4, 5].flatMap((d) => { const all = [["Physics", "LT-2", "Dr. Iyer"], ["Maths", "LT-1", "Dr. Bose"], ["Chemistry", "LT-4", "Dr. Paul"], ["English", "B-12", "Ms. Roy"]], [one, two, three] = [all[d % 4], all[(d + 1) % 4], all[(d + 2) % 4]];
+  return [lesson(d, 9, 10, one[0], one[1], one[2]), lesson(d, 10, 11, two[0], two[1], two[2]), ...(d < 5 ? [lesson(d, 11, 11.5, "Break", "", "", "break"), d % 2 ? lesson(d, 11.5, 13.5, `${three[0]} lab`, "Lab 3", three[2], "lab") : lesson(d, 11.5, 12.5, three[0], three[1], three[2])] : [])]; })));
 console.log("ready", weekday(today), dev);
 // Plans: Ravi missed two days and can still catch up; Zoya missed too many.
 for (const [who, start, goal] of [[ravi, ago(4), "Algorithms exam"], [zoya, ago(9), "Learn the guitar"]] as const) {

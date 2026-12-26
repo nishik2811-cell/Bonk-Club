@@ -1,5 +1,5 @@
 // Lecture files someone adds to a plan. They're read in the browser: only the name, the length and words from their pages are sent.
-export type Lecture = { name: string; pages: number; words: number; text: string; hours?: number; hard?: 1 | 2 | 3; exam?: string | null; about?: string; at?: number; place?: number }; // hours, hard and about: the planner's guess. at: when it was uploaded. place: where they said it goes
+export type Lecture = { name: string; pages: number; words: number; text: string; hours?: number; hard?: 1 | 2 | 3; exam?: string | null; about?: string; at?: number; place?: number; paper?: boolean }; // hours, hard and about: the planner's guess. at: when it was uploaded. place: where they said it goes. paper: questions to solve
 export const MOST_LECTURES = 40, MOST_FILE = 100e6;
 const OUTLINE = 12000, MOST_PAGES = 400, FOR_ALL = 60000; // letters: from one lecture, and from all of them in one question to the AI
 const tidy = (s: unknown, most: number) => (typeof s === "string" ? s : "").normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, most).trim();
@@ -13,18 +13,25 @@ export function plainPages(pages: string[]): string[] {
   return split.map((w) => w.filter((_, i) => !often(w, i) && !often(w, i - 1) && !often(w, i - 2)).join(" "));
 }
 export const nameOf = (file: string) => tidy(file.replace(/\.(pdf|pptx?)$/i, ""), 80) || "Lecture";
+// A question paper is for solving, not for learning from, so it comes after the lectures.
+export const isPaper = (l: Lecture) => Boolean(l.paper) || /\bq(uestions?)?\W*papers?\b|\b(past|sample|model|old)\W*papers?\b|\bpyqs?\b|\bprevious\W*years?\b/i.test(l.name);
 // The order they said, or else the numbers in the names (lecture 27 comes before lecture 30), or else the day each was uploaded.
 // Nothing if there's no telling, and then the planner asks them.
 export function orderOf(all: Lecture[]): Lecture[] | undefined {
+  const last = (l: Lecture) => l.place ?? (isPaper(l) ? 1000 : 999); // ones added since go last
+  if (all.some((l) => l.place)) return [...all].sort((a, b) => last(a) - last(b));
+  const papers = all.filter(isPaper), first = byName(all.filter((l) => !isPaper(l)));
+  return first && [...first, ...(byName(papers) ?? papers)];
+}
+function byName(all: Lecture[]): Lecture[] | undefined {
   const sorted = (by: (a: Lecture, b: Lecture) => number) => [...all].sort(by);
   if (all.length < 2) return all;
-  if (all.some((l) => l.place)) return sorted((a, b) => (a.place ?? 999) - (b.place ?? 999)); // ones added since go last
   const at = new Map(all.map((l) => [l, (l.name.match(/\d+/g) ?? []).map(Number)]));
   if ([...at.values()].every((n) => n.length)) return sorted((a, b) => { const x = at.get(a)!, y = at.get(b)!, i = x.findIndex((n, k) => n !== y[k]); return i < 0 ? x.length - y.length : x[i] - (y[i] ?? -1); });
   if (all.every((l) => l.at) && new Set(all.map((l) => l.at)).size > 1) return sorted((a, b) => a.at! - b.at!);
 }
-export const inOrder = (all: Lecture[]) => orderOf(all) ?? all;
-export const askOrder = (all: Lecture[]) => `I can't tell which order your lectures go in: not all their names have a number, and I don't know when they were uploaded. For now it's ${all.map((l) => l.name).join(", then ")}. Is that right? If not, tell me the order.`.slice(0, 1500);
+export const inOrder = (all: Lecture[]) => orderOf(all) ?? [...all.filter((l) => !isPaper(l)), ...all.filter(isPaper)];
+export const askOrder = (all: Lecture[]) => `I can't tell which order your lectures go in: not all their names have a number, and I don't know when they were uploaded. For now it's ${all.filter((l) => !isPaper(l)).map((l) => l.name).join(", then ")}. Is that right? If not, tell me the order.`.slice(0, 1500);
 // What each page says, with its number. A long file gets the start of each page, and a very long one skips some.
 export function outline(name: string, all: number, pages: string[]): Lecture {
   const every = Math.ceil(pages.length / 200), room = Math.max(18, Math.floor((OUTLINE * every) / Math.max(1, pages.length)) - 8);
@@ -104,22 +111,45 @@ export function cleanLectures(sent: string): Lecture[] {
 // Without the planner's guess: a few minutes a page, more when there's a lot on it.
 export const roughHours = (l: Lecture) => Math.max(0.25, Math.min(12, Math.round((Math.max(l.pages * 2, l.words / 60) / 60) * 4) / 4));
 const HARD = { 1: "easy", 2: "medium", 3: "hard" };
-export const lectureText = (l: Lecture) => `"${l.name}", ${l.pages} pages, ${HARD[l.hard ?? 2]}, about ${l.hours ?? roughHours(l)} h`;
-// How many of the plan's topics each lecture gets: long and hard ones more, short ones share. Some room stays for practice and revision.
-export function shareOut(all: Lecture[], base: number, count: number): number[] {
-  const need = all.map((l) => ((l.hours ?? roughHours(l)) * 60) / base), room = count > 6 ? count * 0.85 : count, scale = Math.min(1, room / need.reduce((n, x) => n + x, 0));
-  return need.map((n) => Math.round(n * scale * 2) / 2);
+export const lectureText = (l: Lecture) => `"${l.name}", ${isPaper(l) ? "a question paper, " : ""}${l.pages} pages, ${HARD[l.hard ?? 2]}, about ${l.hours ?? roughHours(l)} h`;
+// Which of the plan's entries each lecture gets, as [first, last]. Long and hard ones get more, and short ones share. Some room stays for practice and revision.
+// Left to itself, the AI spends a whole plan on the first lecture.
+export function spots(all: Lecture[], base: number, count: number): [number, number][] {
+  const need = all.map((l) => ((l.hours ?? roughHours(l)) * 60) / base), room = count > 6 ? count * 0.85 : count, scale = Math.min(1, room / need.reduce((n, x) => n + x, 0)), fair = need.map((n) => n * scale);
+  const own = fair.map((n, i) => (isPaper(all[i]) ? Math.max(1, n) : n)), share = own.reduce((n, x) => n + x, 0) <= count ? own : fair; // a paper has an entry to itself if there's room
+  let sum = 0; const edges = [0, ...share.map((n, i) => { sum += n; return n >= 1 && (share[i + 1] ?? 1) >= 1 ? Math.round(sum) : Math.round(sum * 2) / 2; })];
+  return share.map((_, i) => { const from = Math.min(count, Math.floor(edges[i]) + 1); return [from, Math.min(count, Math.max(from, Math.ceil(edges[i + 1])))]; });
+}
+// Which topics each lecture is in, going by its name, or by the start of it with its number, like "L27".
+export function whereIs(all: Lecture[], topics: { topic: string; task: string }[]): number[][] {
+  const words = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, names = all.map((l) => words(l.name)), said = topics.map((t) => words(`${t.topic} ${t.task}`));
+  return names.map((name) => { const short = /^.*?\d\S* /.exec(name)?.[0], keys = short && names.filter((n) => n.startsWith(short)).length === 1 ? [name, short] : [name]; return said.flatMap((s, i) => (keys.some((k) => s.includes(k)) ? [i] : [])); });
 }
 // How long to study each day to get through them, with a quarter on top for practice and revision. More than 8 hours a day helps nobody.
 export function lectureDay(all: Lecture[], studyDays: number) {
   const hours = all.reduce((n, l) => n + (l.hours ?? roughHours(l)), 0), day = (hours * 60 * 1.25) / Math.max(1, studyDays), least = Math.max(20, Math.min(480, Math.ceil(day / 5) * 5));
   return { minutes: Math.ceil(least / 4) * 5, why: `Your lectures take about ${Math.round(hours)} ${Math.round(hours) === 1 ? "hour" : "hours"} to learn, plus some practice and revision.${day > 480 ? " That's more than fits, so this covers what matters most." : ""}` };
 }
-export function lecturesAsk(given: Lecture[], base: number, count: number) {
-  const all = inOrder(given); if (!all.length) return "";
-  const share = shareOut(all, base, count), tight = all.reduce((n, l) => n + ((l.hours ?? roughHours(l)) * 60) / base, 0) > count;
-  return `\nTheir lectures. How many entries each one gets comes from how long and how hard it is, so keep to that unless they ask for something else:
-${all.map((l, i) => `- ${lectureText(l)}: ${share[i] < 1 ? "part of an entry, joined with a lecture next to it" : `${Math.round(share[i])} ${Math.round(share[i]) === 1 ? "entry" : "entries"}`}. What's on its pages: ${brief(l, all.length)}`).join("\n")}
-This plan is for learning these lectures. The goal is only what they call it: if that could mean something else, go by the lectures. Take the topics from what's on their pages, in their own words. Go through the lectures in the order they're listed here, the first one first, and each from its first page to its last. The search results are only for links that help with a topic: never take topics from them that aren't in the lectures.
-The topic says what it's about, like "BCNF and 3NF", never just a lecture and page numbers. The task names the lecture and its pages, and what on them to learn or work through. Split a long one where its subject changes. Give the hardest parts more time than the easy ones. Skip what they've covered already. ${tight ? "There isn't time for everything, so cover what matters most in each." : "Use the entries left over to practise and revise what's in them."}\n`;
+type Exams = { id: string; days: number }[];
+// The lectures of each subject in order, with their entries. Without exams it's all one.
+const grouped = (given: Lecture[], base: number, count: number, exams?: Exams) => (exams ? exams.map((e, i) => ({ all: inOrder(given.filter((l) => l.exam === e.id)), days: e.days, of: `Subject ${i + 1}, entry` })) : [{ all: inOrder(given), days: count, of: "Entry" }]).map((g) => ({ ...g, at: g.days ? spots(g.all, base, g.days) : [] }));
+export function lecturesAsk(given: Lecture[], base: number, count: number, exams?: Exams) {
+  if (!given.length) return "";
+  const groups = grouped(given, base, count, exams), rest = given.filter((l) => !groups.some((g) => g.days && g.all.includes(l)));
+  const entries = groups.flatMap(({ all, days, of, at }) => (all.length ? Array.from({ length: days }, (_, i) => {
+    const on = all.flatMap((l, k) => { const [a, b] = at[k], n = b - a + 1, page = (j: number) => Math.round((l.pages * j) / n); return i + 1 < a || i + 1 > b ? [] : [isPaper(l) ? `${i + 1 > a ? "go back over" : "solve"} "${l.name}"` : `"${l.name}", pages ${Math.min(l.pages, page(i + 1 - a) + 1)} to ${Math.max(1, page(i + 2 - a))}`]; });
+    return `${of} ${i + 1}: ${on.join(" and ") || "practise and revise what came before"}`;
+  }) : []));
+  return `\nTheir files:
+${given.map((l) => `- ${lectureText(l)}. What's on its pages: ${brief(l, given.length)}`).join("\n")}
+What each entry is for. It comes from how long and how hard each file is, so go by this list, entry by entry, unless they ask for something else. Move a page or two where the subject changes, but leave no page out:
+${entries.join("\n")}${rest.length ? `\nWherever it fits best: ${rest.map((l) => `"${l.name}"`).join(", ")}` : ""}
+This plan is for learning these files. The goal is only what they call it: if that could mean something else, go by the files. Take the topics from what's on their pages, in their own words. The search results are only for links that help with a topic: never take topics from them that aren't in the files.
+A question paper is for solving. Its topic says so, like "Solve T1 Q. Paper", and its task says what its questions are about, and to check the answers and go back over what went wrong.
+Every topic says what it's about, like "BCNF and 3NF", never just a file and page numbers. Every task names the file, written exactly as it is in the quotes, its pages, and what on them to learn or work through. Say what to look at harder where it's difficult. If an entry has more than fits its time, cover what matters most in it. The note is for them, and they only see days: never write "entry" in it, or in a topic or a task.\n`;
 }
+// The lectures that aren't where that list puts them, give or take an entry.
+export const missed = (given: Lecture[], topics: { topic: string; task: string; exam_id?: string }[], base: number, exams?: Exams) => grouped(given, base, topics.length, exams).flatMap((g, i) => {
+  const where = whereIs(g.all, exams ? topics.filter((t) => t.exam_id === exams[i].id) : topics);
+  return g.at.length ? g.all.filter((_, k) => !where[k].some((n) => n + 2 >= g.at[k][0] && n <= g.at[k][1])) : [];
+});

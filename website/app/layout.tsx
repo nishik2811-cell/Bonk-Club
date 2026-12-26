@@ -10,6 +10,7 @@ import { hasNotch } from "@/lib/notch";
 import { inbox, me } from "@/lib/session";
 import { APP } from "@/lib/site";
 import { timerNow } from "@/lib/timer";
+import { calling, together } from "@/lib/together";
 
 const sans = Inter_Tight({ subsets: ["latin"], variable: "--sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--mono" });
@@ -19,12 +20,13 @@ export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const person = await me(), [clock, notch] = person ? await Promise.all([timerNow(query, person.id), hasNotch(query, person.id)]) : [{ timer: null, now: 0 }, false];
+  const [calls, mates] = person ? await Promise.all([calling(query, person.id, clock.timer), together(query, person.id, clock.timer)]) : [[], undefined];
   return (
     <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`} data-break={clock.timer?.state === "break" || undefined}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />
         <Boot />
-        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} />
+        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} calls={calls} mates={mates} />
         <main className="panel">{children}</main>
         {person && <Hits waiting={(await inbox()).hits} />}
         <Cursor />

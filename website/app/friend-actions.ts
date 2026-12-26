@@ -8,6 +8,7 @@ import * as friends from "@/lib/friends";
 import * as pictures from "@/lib/picture";
 import * as profile from "@/lib/profile";
 import { tell } from "@/lib/push";
+import { isQuiet, recap } from "@/lib/recap";
 import { cleanSees } from "@/lib/sees";
 import { stir } from "@/lib/quiet";
 import { me } from "@/lib/session";
@@ -40,7 +41,8 @@ export async function takeHits() { return friends.takeHits(query, (await who()).
 export type ShareState = { error?: string; saved?: number } | undefined;
 export async function share(_: ShareState, f: FormData): Promise<ShareState> {
   const p = await who(), now = await profile.facts(query, p.id, p.time_zone);
-  const offer = profile.offers(now, (await profile.badgesOf(query, p.id)).map((b) => b.badge), (await aimsOf(query, p.id, p.id)).filter((a) => a.fresh)).find((o) => o.kind === f.get("kind"));
+  const week = f.get("kind") === "week" ? await recap(query, p.id, p.time_zone) : undefined;
+  const offer = profile.offers(now, (await profile.badgesOf(query, p.id)).map((b) => b.badge), (await aimsOf(query, p.id, p.id)).filter((a) => a.fresh), week && !isQuiet(week) ? week : undefined).find((o) => o.kind === f.get("kind"));
   if (!offer) return { error: "Pick something to share." };
   if (!(await profile.share(query, p.id, offer, String(f.get("caption") ?? "")))) return { error: `That's the limit of ${profile.MOST_STORIES} a day.` };
   fresh();

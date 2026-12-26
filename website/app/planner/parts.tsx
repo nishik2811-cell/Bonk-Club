@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { named } from "@/lib/named";
-import { minutesText } from "@/lib/days";
+import { minutesText, shortDay } from "@/lib/days";
 import { pace, paceText, place, timed as byTimer, type Placed, type Plan, type Source, type Topic } from "@/lib/plan";
 import { Mark } from "../day-list";
 import { DropTopic, Tick } from "./planner-ui";
 
-export const shortDay = (day: string) => new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day + "T12:00:00Z"));
+export { shortDay };
 // Titles in another script often come out of a PDF broken, so those show the site instead.
 export const Links = ({ sources }: { sources: Source[] }) => sources.length > 0 && <p className="links">{sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer nofollow">{/\p{Script=Latin}/u.test(s.title) ? s.title : new URL(s.url).host.replace(/^www\./, "")}<span className="sr"> (opens in a new tab)</span></a>)}</p>;
 const SAYS: Record<Placed["state"], string> = { done: "Done", today: "Today", later: "", nofit: "Doesn't fit yet" };

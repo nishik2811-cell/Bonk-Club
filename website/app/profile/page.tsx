@@ -19,6 +19,7 @@ import { award, badgesOf, facts, offers, rings } from "@/lib/profile";
 import { hasNotch } from "@/lib/notch";
 import { PICTURE } from "@/lib/picture";
 import { pushKey } from "@/lib/push";
+import { isQuiet, recap } from "@/lib/recap";
 import type { Sees } from "@/lib/sees";
 import { me } from "@/lib/session";
 import { MAIL } from "@/lib/site";
@@ -28,9 +29,9 @@ export default async function Profile() {
   if (!person) redirect("/sign-in");
   const f = await facts(query, person.id, person.time_zone);
   await award(query, person.id, f);
-  const [badges, stories, aims, [{ sees, picture }], members, linked, notch, ideas] = await Promise.all([badgesOf(query, person.id), rings(query, person.id), aimsOf(query, person.id, person.id), query<{ sees: Sees; picture: string | null }>(`select u.sees, ${PICTURE} from users u where u.id = $1`, [person.id]),
-    person.runs_group ? query<{ id: string; name: string; username: string }>("select id::text, name, username from users where id <> $1 and email_verified_at is not null and bot_at is null order by name", [person.id]) : [], linkOf(query, person.id), hasNotch(query, person.id), usernameIdeas(query, person.name)]);
-  const got = badges.map((b) => b.badge), can = offers(f, got, aims.filter((a) => a.fresh));
+  const [badges, stories, aims, [{ sees, picture }], members, linked, notch, ideas, week] = await Promise.all([badgesOf(query, person.id), rings(query, person.id), aimsOf(query, person.id, person.id), query<{ sees: Sees; picture: string | null }>(`select u.sees, ${PICTURE} from users u where u.id = $1`, [person.id]),
+    person.runs_group ? query<{ id: string; name: string; username: string }>("select id::text, name, username from users where id <> $1 and email_verified_at is not null and bot_at is null order by name", [person.id]) : [], linkOf(query, person.id), hasNotch(query, person.id), usernameIdeas(query, person.name), recap(query, person.id, person.time_zone)]);
+  const got = badges.map((b) => b.badge), can = offers(f, got, aims.filter((a) => a.fresh), isQuiet(week) ? undefined : week).map(({ kind, title }) => ({ kind, title }));
   return (
     <>
       <Hero on="profile"><Picture name={person.name} picture={picture} /><p className="tag">@{person.username}</p><h1>{person.name}</h1></Hero>
@@ -49,6 +50,7 @@ export default async function Profile() {
         {linked && <form action={disconnectClassroom} className="linked"><span>Google Classroom is connected.</span><button className="plain">Disconnect</button></form>}
         {notch && <form action={disconnectNotch} className="linked"><span>Desk Cat is connected.</span><button className="plain">Disconnect</button></form>}
         {!notch && <p className="linked"><span>Want your timer and a cat on your computer&apos;s screen?</span><Link href="/notch">Meet Desk Cat</Link></p>}
+        <p className="linked"><span>Not sure what a page is for?</span><Link href="/guide">Open the guide</Link></p>
         <p className="quiet">Signed in as {person.email}. Only you can see that.</p>
         {person.admin && <p className="linked"><span>You run this site.</span><Link href="/admin">Admin page</Link></p>}
         <p className="quiet">Something broken, or got an idea? Write to <a href={`mailto:${MAIL}`}>{MAIL}</a>.</p>

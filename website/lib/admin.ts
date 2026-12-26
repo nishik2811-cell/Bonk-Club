@@ -6,7 +6,7 @@ import { PLAN_LIMIT, PLANS } from "./plan.ts";
 import { MAIL } from "./site.ts";
 
 export const MOST_ALLOWED = 200;
-const ADMIN = `exists (select 1 from users a where a.id = $1 and a.email = '${MAIL}' and a.google_sub is not null and a.banned_at is null)`;
+export const ADMIN = `exists (select 1 from users a where a.id = $1 and a.email = '${MAIL}' and a.google_sub is not null and a.banned_at is null)`;
 export const isAdmin = async (q: Query, me: string) => (await q(`select 1 where ${ADMIN}`, [me])).length > 0;
 
 // Out everywhere at once, Desk Cat and notifications too. Nothing is deleted, so it can be undone. Not the admin, whoever runs the site, or a bot.

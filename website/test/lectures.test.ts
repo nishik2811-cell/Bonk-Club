@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { deflateRawSync, gunzipSync } from "node:zlib";
 import { test } from "node:test";
-import { brief, cleanLectures, lectureDay, inOrder, lecturesAsk, orderOf, outline, readLecture, shareOut, type Lecture } from "../lib/lectures.ts";
+import { brief, cleanLectures, lectureDay, inOrder, lecturesAsk, missed, orderOf, outline, readLecture, isPaper, spots, whereIs, type Lecture } from "../lib/lectures.ts";
 import { readWeights } from "../lib/planner.ts";
 
 // The smallest zip that works, with one packed file per name.
@@ -43,9 +43,9 @@ test("only what a lecture should have is kept from what's sent", () => {
 });
 test("long and hard lectures get more of the plan, and short ones share", () => {
   const l = (name: string, hours: number, hard: 1 | 2 | 3): Lecture => ({ name, pages: 40, words: 900, text: "1: Intro", hours, hard }), all = [l("Joins", 1.5, 1), l("Normal forms", 6, 3), l("Intro", 0.5, 1)];
-  assert.deepEqual(shareOut(all, 90, 14), [1, 4, 0.5]); const ask = lecturesAsk(all, 90, 14);
-  assert.match(ask, /"Normal forms", 40 pages, hard, about 6 h: 4 entries/); assert.match(ask, /"Joins".*: 1 entry\b/); assert.match(ask, /"Intro", .*part of an entry/); assert.match(ask, /entries left over/);
-  assert.ok(shareOut(all, 90, 3).reduce((a, b) => a + b) <= 3.5); assert.match(lecturesAsk(all, 90, 3), /isn't time for everything/); assert.equal(lecturesAsk([], 90, 3), "");
+  assert.deepEqual(spots(all, 90, 14), [[1, 1], [2, 5], [6, 6]]); const ask = lecturesAsk(all, 90, 14);
+  assert.match(ask, /"Normal forms", 40 pages, hard, about 6 h\./); assert.match(ask, /Entry 1: "Joins", pages 1 to 40\nEntry 2: "Normal forms", pages 1 to 10\n/); assert.match(ask, /Entry 6: "Intro".*\nEntry 7: practise and revise/);
+  assert.deepEqual(spots(all, 90, 3), [[1, 1], [1, 3], [3, 3]]); assert.deepEqual(spots(Array(9).fill(all[0]), 90, 2).map((x) => x[0]), [1, 1, 1, 1, 2, 2, 2, 2, 2], 'more lectures than days: they share'); assert.equal(lecturesAsk([], 90, 3), "");
 });
 test("left empty, the time a day comes from the lectures", () => {
   const all = [{ name: "A", pages: 60, words: 900, text: "", hours: 16 }]; assert.deepEqual(lectureDay(all, 7), { minutes: 220, why: "Your lectures take about 16 hours to learn, plus some practice and revision." });
@@ -65,4 +65,16 @@ test("lectures go by their number, whichever was added first", () => {
   assert.equal(to(l("Joins", 300), l("Algebra")), undefined); assert.equal(to(l("Joins", 5), l("Algebra", 5)), undefined); assert.deepEqual(to(l("L1", 1), l("L2", 2, 2), l("L3", 3, 1)), ["L3", "L2", "L1"], "what they said wins");
   assert.equal(cleanLectures(JSON.stringify([{ ...l("A", 1766000000000), place: 3 }]))[0].at, 1766000000000); assert.ok(!("place" in cleanLectures(JSON.stringify([l("A", 1, 3)]))[0]));
   assert.match(lecturesAsk(["L30 B", "L27 A"].map((name) => ({ name, pages: 9, words: 90, text: "" })), 45, 9), /"L27 A"[^]*"L30 B"/);
+});
+test("question papers come after the lectures, and get their own place", () => {
+  const l = (name: string, hours = 2, more = {}): Lecture => ({ name, pages: 9, words: 90, text: "1: x", hours, ...more }), all = [l("T1 Q. Paper", 1), l("L30 B"), l("Old test", 1, { paper: true }), l("L27 A")];
+  assert.deepEqual(inOrder(all).map((x) => x.name), ["L27 A", "L30 B", "T1 Q. Paper", "Old test"]); assert.deepEqual(["Paper on tries", "Question Paper 2024", "PYQ", "Past papers", "Newspapers"].map((n) => isPaper(l(n))), [false, true, true, true, false]);
+  assert.match(lecturesAsk(all, 60, 8), /Entry 1: "L27 A", pages 1 to 5\nEntry 2: "L27 A", pages 6 to 9\nEntry 3: "L30 B".*\n.*\nEntry 5: solve "T1 Q\. Paper"\nEntry 6: solve "Old test"\nEntry 7: practise/);
+  assert.match(lecturesAsk([l("A", 2, { exam: "1" }), l("B", 1, { exam: "2" }), l("C")], 60, 5, [{ id: "1", days: 3 }, { id: "2", days: 2 }]), /Subject 1, entry 2: "A", pages 6 to 9\nSubject 1, entry 3: practise.*\nSubject 2, entry 1: "B", pages 1 to 9\n.*\nWherever it fits best: "C"/);
+  const t = (...names: string[]) => names.map((n) => ({ topic: "x", task: n })), two = [l("L27 A"), l("L30 B")];
+  assert.deepEqual([missed(two, t("L27", "L27", "L30", "L30", "-", "-"), 60).length, missed(two, t("L27", "L27", "L27", "L27", "L27", "revise L27 and L30"), 60).map((x) => x.name)], [0, ["L30 B"]], "only revising it at the end isn't enough");
+});
+test("it knows which topics a lecture is in", () => {
+  const t = (task: string) => ({ topic: "x", task }), names = ["L27 FD-1.pdf", "T1 Q. Paper", "Unit 3 SQL", "Unit 3 Joins"].map((name) => ({ name, pages: 9, words: 90, text: "" }));
+  assert.deepEqual(whereIs(names, [t("L27, pages 1-9"), t("Do T1 Q Paper"), t("Read Unit 3 joins"), t("L270 and T12")]), [[0], [1], [], [2]]);
 });

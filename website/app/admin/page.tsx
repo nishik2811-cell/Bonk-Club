@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Hero } from "../hero";
 import { Daily } from "../week/charts";
-import { Ban, Plans } from "./admin-ui";
+import { Ban, BotForm, BotWays, Plans } from "./admin-ui";
 import { members, MOST_ALLOWED, MOST_SHOWN, stats } from "@/lib/admin";
+import { allBots, MOST_BOTS, MUCH, WHEN } from "@/lib/bots";
 import { dayFor, minutesText } from "@/lib/days";
 import { query } from "@/lib/db";
 import { PLANS } from "@/lib/plan";
@@ -17,7 +18,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const person = await me();
   if (!person?.admin) notFound();
   const { find: typed } = await searchParams, find = typeof typed === "string" ? typed.trim().slice(0, 80) : "", today = dayFor(person.time_zone);
-  const [s, people, [all]] = await Promise.all([stats(query), members(query, find), query<{ plans: number }>("select plans from site")]), usual = all?.plans ?? PLANS;
+  const picks = { when: Object.entries(WHEN), much: Object.entries(MUCH).map(([k, m]): [string, string] => [k, m.says]) };
+  const [s, people, [all], bots] = await Promise.all([stats(query), members(query, find), query<{ plans: number | null }>("select plans from site"), allBots(query)]), usual = all?.plans ?? PLANS;
   return (
     <>
       <Hero on="profile"><p className="tag">Only you can open this</p><h1>Admin</h1></Hero>
@@ -32,6 +34,14 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <h2 className="tag soft">Plans for everyone</h2>
         <Plans label="New plans in 30 days" now={usual} usual={PLANS} most={MOST_ALLOWED} />
         <p className="quiet">Everyone gets this many unless you give them their own number below. A plan uses 3 to 6 web searches, and Tavily&apos;s free ones are shared by the whole site.</p>
+        <h2 className="tag soft">Study bots</h2>
+        <p className="quiet">They keep the site from feeling empty. A resting one is off everyone&apos;s lists until you wake it.</p>
+        {bots.length > 0 && <ul className="everyone">{bots.map((b) => (
+          <li key={b.id}><details><summary><b>{b.name}</b><small>@{b.username}</small><small>{b.resting ? "Resting" : `${minutesText(b.minutes)} in 7 days`}</small></summary>
+            <p className="quiet">{b.friends} {b.friends === 1 ? "friend" : "friends"} · {b.groups} {b.groups === 1 ? "group" : "groups"}</p>
+            <BotForm bot={b} {...picks} /><BotWays bot={b} />
+          </details></li>))}</ul>}
+        {bots.length < MOST_BOTS ? <details className="add"><summary>Add a bot</summary><BotForm {...picks} /></details> : <p className="quiet">{MOST_BOTS} bots is the most, so they all fit in one group with someone.</p>}
         <h2 className="tag soft">People</h2>
         <form className="allow" action="/admin"><label><span>Find someone</span><input type="search" name="find" defaultValue={find} placeholder="Name, username or email" /></label><button className="small">Find</button></form>
         {find && <p className="quiet"><Link href="/admin">Show everyone</Link></p>}

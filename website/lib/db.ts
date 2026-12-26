@@ -267,6 +267,7 @@ create table if not exists todos (
 );
 create index if not exists todos_by_person on todos (user_id);
 alter table users add column if not exists bot_at timestamptz; -- only for the study bots in lib/bots.ts
+alter table users add column if not exists bot jsonb; -- and what they're like
 alter table exams add column if not exists color text not null default 'orange'; -- in the calendar
 alter table todos add column if not exists color text not null default 'grey';
 alter table plans add column if not exists exams boolean not null default false; -- written around their exam dates
@@ -294,6 +295,8 @@ alter table homework add column if not exists hidden boolean not null default fa
 alter table users add column if not exists seen_on date; -- the last day they opened the site, in their own time zone
 alter table users add column if not exists plan_limit int; -- new plans in 30 days, when the admin gave them their own number
 create table if not exists site (one boolean primary key default true check (one), plans int not null); -- what the admin changed for everyone
+alter table site alter column plans drop not null; -- null: the usual number
+alter table site add column if not exists bots boolean not null default false; -- the first bots have been made, so one the admin removes stays gone
 create table if not exists plan_chat ( -- what was said about a plan
   id bigint generated always as identity primary key,
   plan_id bigint not null references plans on delete cascade,
@@ -301,7 +304,24 @@ create table if not exists plan_chat ( -- what was said about a plan
   text text not null,
   at timestamptz not null default now()
 );
-create index if not exists chat_of_plan on plan_chat (plan_id, id);`;
+create index if not exists chat_of_plan on plan_chat (plan_id, id);
+-- Focusing together. Everyone has a round of their own, and the ones with the same "room" end at the same moment. It's the id of the first round in it.
+alter table sessions add column if not exists room bigint;
+create index if not exists sessions_by_room on sessions (room) where room is not null;
+create index if not exists sessions_by_person on sessions (user_id, started_at);
+create table if not exists calls ( -- "focus with me". It means something for as long as whoever asked has a timer going
+  from_id bigint not null references users on delete cascade,
+  to_id bigint not null references users on delete cascade,
+  at timestamptz not null default now(),
+  declined boolean not null default false, -- kept, so nobody is asked again for hours, or told
+  over boolean not null default false,     -- the timer it was for has ended. Kept too, so ending and starting over can't be used to buzz someone's phone
+  primary key (from_id, to_id)
+);
+create index if not exists calls_waiting on calls (to_id) where not declined and not over;
+alter table users add column if not exists recap_seen date; -- the Monday of the last weekly recap they opened
+alter table stories add column if not exists week jsonb; -- the numbers of a shared weekly recap, see lib/recap.ts
+alter table users add column if not exists guide smallint not null default 2; -- 0: hasn't seen the welcome, 1: has first steps to do, 2: done with it
+alter table users alter column guide set default 0; -- so only people who join from now on get it`;
 
 export async function localDb(dir?: string): Promise<Query> {
   const { PGlite } = await import("@electric-sql/pglite");

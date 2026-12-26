@@ -104,7 +104,7 @@ test("asked for a lecture tomorrow, whoever rewrites the plan knows which entry 
 test("a lecture added in the chat is weighed once, and goes into the plan with its share", async () => {
   const u = await draft({ minutes: 120 }), file = { name: "Normal forms", pages: 62, words: 4000, text: "1: 1NF | 30: BCNF" }; weights = { lectures: [{ n: 1, hours: 4, hard: 3 }] }; reply = { say: "It's long and hard, so it gets three days.", change: "" };
   const r = (await chat.startTalk(q, u, D(0), "", [file])) as { plan: string }; await chat.finishTalk(q, u, D(0), r.plan);
-  assert.match(asks[1], /1\. "Normal forms", 62 pages, hard, about 4 h \(new\)/); assert.match(asks[2], /- "Normal forms", .*3 entries\. What's on its pages: 1: 1NF \| 30: BCNF/); assert.match(asks[2], /Put these new lectures in: Normal forms/);
+  assert.match(asks[1], /1\. "Normal forms", 62 pages, hard, about 4 h \(new\)/); assert.match(asks[2], /- "Normal forms", .*What's on its pages: 1: 1NF \| 30: BCNF[^]*Entry 3: "Normal forms", pages 42 to 62\nEntry 4: practise/); assert.match(asks[2], /Put these new lectures in: Normal forms/);
   const now = (await p.newPlan(q, u, D(0)))!; assert.deepEqual(now.lectures, [{ ...file, hours: 4, hard: 3, exam: null }]); assert.match((await chat.chatOf(q, now.id))[0].text, /^Add these to my plan\.\s+Lectures: Normal forms/);
   asks = []; await tell(u, D(0), "why so long?", { say: "It's dense." }); assert.equal(asks.length, 1); assert.doesNotMatch(asks[0], /\(new\)/);
   assert.match(String(await chat.startTalk(q, u, D(0), "more", Array.from({ length: 40 }, (_, i) => ({ ...file, name: `L${i}` })))), /can have 40 lectures/);
@@ -158,7 +158,7 @@ test("when nothing says which lecture comes first it asks in the chat, and goes 
   weights = { lectures: [{ n: 1, hard: 2, hours: 2 }, { n: 2, hard: 2, hours: 2 }] }; const l = (name: string, at?: number) => ({ name, pages: 20, words: 900, text: "1: x", ...(at ? { at } : {}) });
   const u = await draft({ lectures: [l("Joins"), l("Algebra")] }), plan = (await p.newPlan(q, u, D(0)))!; assert.match((await chat.chatOf(q, plan.id)).at(-1)!.text, /Joins, then Algebra\. Is that right/);
   const { now } = await tell(u, D(0), "algebra first", { say: "Okay.", change: "", order: [2, 1] }); assert.deepEqual(now.lectures.map((x) => [x.name, x.place]), [["Algebra", 1], ["Joins", 2]]); assert.match(asks.at(-1)!, /this order: Algebra, Joins/);
-  const v = await draft({ lectures: [l("Joins", 9), l("Algebra", 5)] }); assert.deepEqual(await chat.chatOf(q, (await p.newPlan(q, v, D(0)))!.id), [], "with upload days there's nothing to ask");
+  const v = await draft({ lectures: [l("Joins", 9), l("Algebra", 5)] }); assert.doesNotMatch(JSON.stringify(await chat.chatOf(q, (await p.newPlan(q, v, D(0)))!.id)), /Is that right/, "with upload days there's nothing to ask");
 });
 test("one tick does a plan's whole day, the goal counts as done, and a day done early stays until tomorrow", async () => {
   const { dayItems } = await import("../lib/goals.ts"), { progress } = await import("../lib/progress.ts");
@@ -180,4 +180,21 @@ test("a plan asks once about the calendar, and only what they want goes on it", 
   const some = await tell(u, D(0), "just the third", { say: "Done.", ...none, calendar: [{ n: 3, as: "Revision" }, { n: 99 }] }); assert.equal(some.said.filter((s) => s === chat.ASK_CALENDAR).length, 1, "asked once"); assert.deepEqual(await on(), ["Revision"]);
   await tell(u, D(0), "how is it going?", { say: "Well.", ...none }); assert.match(asks.at(-1)!, /topic 3 as "Revision"/); assert.deepEqual(await on(), ["Revision"]);
   await tell(u, D(0), "take it off", { say: "Done.", ...none, calendar: [] }); assert.deepEqual(await on(), []); assert.deepEqual((await tell(u, D(0), "ok", { say: "Good.", ...none })).now.calendar, []);
+});
+test("a new plan knows the other ones: what they have is left out and says so, and two can become one", async () => {
+  const l = (name: string) => ({ name, pages: 20, words: 900, text: "1: x" }), got = (...n: number[]) => { weights = { lectures: n.map((n) => ({ n, hard: 2, hours: 2 })) }; };
+  got(1, 2); const u = await draft({ goal: "dbw", span: 6, minutes: 60, lectures: [l("L27 FD"), l("L30 Locks")] }); await p.usePlan(q, u, D(0), "me"); const [a] = await p.activePlans(q, u, D(0));
+  assert.match(String(await ai.askForPlan(q, u, { goal: "Again", level: "", span: 6, days: 127, minutes: 60, lectures: [l("l30 locks")] }, D(0))), /“l30 locks” is already in your plan “dbw”, which goes on until Sat/);
+  const d = { goal: "web", level: "", span: 10, days: 127, minutes: 60, lectures: [l("L27 FD"), l("L33 PHP"), l("T1 Q. Paper")] }, r = (await ai.askForPlan(q, u, d, D(0))) as { id: string }; asks = []; got(1, 2); await ai.draftPlan(q, r.id, d, D(0));
+  const b = (await p.newPlan(q, u, D(0)))!; assert.deepEqual(b.lectures.map((x) => x.name), ["L33 PHP", "T1 Q. Paper"]); assert.match((await chat.chatOf(q, b.id))[0].text, /^“L27 FD” isn't in this plan, because it's already in your plan “dbw”.*Press Merge/);
+  assert.match(asks.at(-1)!, /- "dbw", until 2026-12-26, .* a day\. Its files: "L27 FD", "L30 Locks"\. Still to come: Mon 2026-12-21: New 1;/);
+  reply = { say: "It's in \"dbw\", on Monday.", change: "" }; asks = []; const t = (await chat.startTalk(q, u, D(0), "why isn't L27 here?", [], b.id)) as { plan: string }; assert.equal(await chat.finishTalk(q, u, D(0), t.plan), false);
+  assert.match(asks[0], /T1 Q\. Paper", a question paper, .*in none of the topics/); assert.match(asks[0], /1\. \[Mon 2026-12-21\] New 1 \(Read\)/); assert.match(asks[0], /Their other plans[^]*"dbw"/);
+  const other = await person(); assert.match(String(await chat.startMerge(q, other, D(0), a.id, b.id)), /isn't there/);
+  const m = await chat.startMerge(q, u, D(0), b.id, a.id); assert.ok(typeof m === "object"); assert.equal(m.plan, a.id, "into the one that's going, whichever page they're on");
+  const fetch = globalThis.fetch; globalThis.fetch = (async () => { throw new Error("down"); }) as any; await chat.finishMerge(q, u, D(0), m.plan, m.merge); globalThis.fetch = fetch;
+  assert.equal((await p.newPlan(q, u, D(0)))?.id, b.id, "if it doesn't work both stay"); assert.match((await chat.chatOf(q, a.id)).at(-1)!.text, /both plans are as they were/);
+  const again = (await chat.startMerge(q, u, D(0), a.id, b.id)) as typeof m; asks = []; await chat.finishMerge(q, u, D(0), again.plan, again.merge);
+  const [now] = await p.activePlans(q, u, D(0)); assert.deepEqual([now.id, now.span, now.minutes, now.ends_on, now.lectures.map((x) => x.name)], [a.id, 10, 120, D(9), ["L27 FD", "L30 Locks", "L33 PHP", "T1 Q. Paper"]]);
+  assert.equal(await p.newPlan(q, u, D(0)), undefined); assert.match(asks[0], /Take in their plan "web"/); assert.doesNotMatch(asks[0], /Their other plans/); assert.match((await chat.chatOf(q, a.id)).at(-1)!.text, /“web” is part of this plan now/);
 });

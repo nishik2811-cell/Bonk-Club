@@ -5,6 +5,7 @@ import { Weapon } from "../drawings";
 import { answer, find, hit } from "../friend-actions";
 import { More } from "../more";
 import { Face } from "../stories";
+import { JoinButton } from "../together";
 import { isBot } from "@/lib/named";
 import { DID, doingNow, howToday, type CantHit, type Friend, type Hit, type Link as Tie, type Seen, type Someone } from "@/lib/friends";
 
@@ -28,7 +29,7 @@ export function FriendRows({ friends, rings = {}, ties = {} }: { friends: Friend
     <ul className="friends"><More>{friends.map((f) => (
       <li key={f.id}>
         <Link href={`/u/${f.username}`}><Face name={f.name} picture={f.picture} ring={rings[f.id]} /><span><b>{f.name}</b><small className={f.doing === "studying" || f.doing === "active" ? "live" : undefined}>{f.doing ? doingNow(f) : howToday(f.today)}{f.streak > 0 && ` · ${f.streak}-day streak`}{isBot(f.username) && " · Bot"}</small></span></Link>
-        {(ties[f.id] ?? "friend") === "friend" ? <HitButtons id={f.id} name={f.name} cant={f.cant} by={f.by} /> : <TieButton id={f.id} name={f.name} link={ties[f.id]} />}
+        {(ties[f.id] ?? "friend") === "friend" ? f.with ? <small>With you</small> : f.join && f.doing !== "paused" ? <JoinButton id={f.id} name={f.name} /> : <HitButtons id={f.id} name={f.name} cant={f.cant} by={f.by} /> : <TieButton id={f.id} name={f.name} link={ties[f.id]} />}
       </li>
     ))}</More></ul>
   );

@@ -3,13 +3,15 @@ import { redirect } from "next/navigation";
 import { Hero } from "../hero";
 import { doneCount, Links, PlanToday, shortDay, Topics } from "./parts";
 import { ExamPlanForm } from "../calendar/calendar-ui";
-import { Accept, Chat, Choose, PlanForm, RemovePlan, TakeIn, Waiting, Ways, type Start } from "./planner-ui";
+import { Linked } from "./linked";
+import { Accept, Chat, Choose, OtherPlans, PlanForm, RemovePlan, TakeIn, Waiting, Ways, type Start } from "./planner-ui";
 import { aimsOf } from "@/lib/aims";
 import { addDays, dayFor, daysText, minutesText } from "@/lib/days";
 import { query } from "@/lib/db";
 import { activePlans, examDays, MOST_PLANS, MOST_TRIMS, newPlan, pace, plansLeft, topicsOf, ways, type Plan } from "@/lib/plan";
 import { aiReady, examsAhead } from "@/lib/planner";
 import { ASK_CALENDAR, chatOf } from "@/lib/plan-chat";
+import { isPaper } from "@/lib/lectures";
 import { me } from "@/lib/session";
 
 export const maxDuration = 300; // the research goes on after the page has answered
@@ -19,9 +21,12 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
   if (!person) redirect("/sign-in");
   const today = dayFor(person.time_zone), { aim: aimId, plan: planId } = await searchParams;
   const [going, fresh] = await Promise.all([activePlans(query, person.id, today), newPlan(query, person.id, today)]), plan = [...going, ...(fresh && fresh.state !== "failed" ? [fresh] : [])].find((p) => p.id === planId);
+  const about = (p: Plan) => p.state === "working" ? "Being written now" : p.state === "draft" ? "Ready. Look through it, change it, then start it" : !pace(p, today).fits ? "What's left doesn't fit any more: choose what to do" : `${minutesText(pace(p, today).target)} a day until ${shortDay(p.ends_on!)} · ${Math.round(Math.min(1, p.now / (p.count * p.base)) * 100)}% done`;
   const back = <p className="back"><Link href="/planner">← All your plans</Link></p>;
   const topics = plan ? await topicsOf(query, plan.id) : [], said = plan ? await chatOf(query, plan.id) : [];
   const exams = await examsAhead(query, person.id, today);
+  const rest = plan ? [...going, ...(fresh?.state === "draft" ? [fresh] : [])].filter((p) => p.id !== plan.id) : [];
+  const others = plan && <OtherPlans plan={plan.id} goal={plan.goal} wait={plan.trimming} all={rest.map((p) => ({ id: p.id, goal: p.goal, about: about(p), can: aiReady() && !p.exams && !plan.exams && !p.trimming }))} />;
   if (plan?.state === "active") {
     const canChange = aiReady() && plan.trims < MOST_TRIMS, added = plan.exams && canChange ? exams.filter((e) => !e.planned && examDays(plan.days, today, e.day).length) : [];
     const { fits, target } = pace(plan, today), w = ways(plan, today), ticked = doneCount(plan, topics), done = Math.min(1, Math.max(plan.now / (plan.count * plan.base), ticked / plan.count));
@@ -35,10 +40,11 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
           {plan.trimming ? !said.length && <Waiting>Changing your plan…</Waiting> : added.length ? <TakeIn plan={plan.id} exams={added.map((e) => e.subject).join(" and ")} /> : !fits && <Choose plan={plan.id} exams={plan.exams} most={plan.minutes} minutes={w.minutes} ends_on={w.ends_on} topics={canChange ? (plan.exams ? 1 : w.topics) : 0} over={plan.count - w.kept} />}
           {plan.problem && <p className="problem">{plan.problem}</p>}
           <PlanToday plan={plan} topics={topics} today={today} />
-          {aiReady() && <><h2 className="tag soft">Change something</h2><Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first="How is it going? Tell me what isn't working, and I'll change the days you haven't started." said={plan.calendar ? said : [...said, { mine: false, text: ASK_CALENDAR }]} busy={plan.trimming} hint="I was sick for two days" /></>}
+          {aiReady() && <><h2 className="tag soft">Change something</h2><Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first="How is it going? Tell me what isn't working, and I'll change the days you haven't started." said={plan.calendar ? said : [...said, { mine: false, text: ASK_CALENDAR }]} busy={plan.trimming} hint="I was sick for two days" others={rest} /></>}
+          {others}
           <div className="leave"><RemovePlan id={plan.id} goal={plan.goal} /></div>
           <h2 className="tag soft">The whole plan</h2>
-          {plan.note && <p className="quiet">{plan.note}</p>}
+          {plan.note && <p className="quiet"><Linked text={plan.note} plans={rest} /></p>}
           <Topics plan={plan} topics={topics} today={today} />
           <p className="quiet">Miss a day and its time is shared over the days left. Do extra and they get shorter.</p>
           <p className="quiet"><Link href="/calendar">Your calendar</Link>, where you can change exam dates and times</p>
@@ -54,9 +60,10 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
       <section className="page">
         {back}
         <p>{days === 1 ? "1 day" : `${days} days`} of {minutesText(plan.daily)}{plan.count > days && ` in ${Math.round(plan.daily / plan.base)} sittings`}, starting today. That leaves room up to {minutesText(plan.minutes)} a day for catching up if you miss one.</p>
-        {plan.note && <p className="quiet">{plan.note}</p>}
-        {plan.lectures.length > 0 && <><h2 className="tag soft">Your lectures</h2><ul className="chosen">{plan.lectures.map((l) => <li key={l.name}><span>{l.name}</span><small>{l.pages} {l.pages === 1 ? "page" : "pages"}{l.hours && `, ${l.hard === 3 ? "hard" : l.hard === 1 ? "easy" : "medium"}, about ${minutesText(Math.round(l.hours * 60))}`}{!l.text && ". Only pictures, so what's in it couldn't be read"}</small></li>)}</ul></>}
-        {aiReady() && <Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first={`Does this look right? Tell me what to change: longer or shorter, other days, less time, or something you already know. ${plan.lectures.length ? "Add another lecture with +." : "There are no lectures in this plan. Add yours with + and I'll write it again from them."}`} said={said} busy={plan.trimming} hint="Make it 6 weeks" />}
+        {plan.note && <p className="quiet"><Linked text={plan.note} plans={rest} /></p>}
+        {plan.lectures.length > 0 && <><h2 className="tag soft">Your lectures</h2><ul className="chosen">{plan.lectures.map((l) => <li key={l.name}><span>{l.name}</span><small>{isPaper(l) && "Question paper, "}{l.pages} {l.pages === 1 ? "page" : "pages"}{l.hours && `, ${l.hard === 3 ? "hard" : l.hard === 1 ? "easy" : "medium"}, about ${minutesText(Math.round(l.hours * 60))}`}{!l.text && ". Only pictures, so what's in it couldn't be read"}</small></li>)}</ul></>}
+        {aiReady() && <Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first={`Does this look right? Tell me what to change: longer or shorter, other days, less time, or something you already know. ${plan.lectures.length ? "Add another lecture with +." : "There are no lectures in this plan. Add yours with + and I'll write it again from them."}`} said={said} busy={plan.trimming} hint="Make it 6 weeks" others={rest} />}
+        {others}
         <Accept wait={plan.trimming} />
         <h2 className="tag soft">Day by day</h2>
         <Topics plan={plan} topics={topics} today={today} />
@@ -70,7 +77,6 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
   const failed = fresh?.state === "failed" ? fresh : undefined, aim = aimId ? (await aimsOf(query, person.id, person.id)).find((a) => a.id === aimId) : undefined;
   const start: Start | undefined = (failed?.exams ? undefined : failed) ?? (aim && { goal: aim.title, span: Math.min(364, Math.max(1, Math.round((Date.parse(aim.ends_on) - Date.parse(today)) / 864e5))) });
   const waiting = fresh && !failed ? fresh : undefined, all = [...(waiting ? [waiting] : []), ...going], examPlan = going.find((p) => p.exams);
-  const about = (p: Plan) => p.state === "working" ? "Being written now" : p.state === "draft" ? "Ready. Look through it, change it, then start it" : !pace(p, today).fits ? "What's left doesn't fit any more: choose what to do" : `${minutesText(pace(p, today).target)} a day until ${shortDay(p.ends_on!)} · ${Math.round(Math.min(1, p.now / (p.count * p.base)) * 100)}% done`;
   const { most, left } = await plansLeft(query, person.id);
   const make = (
     <>

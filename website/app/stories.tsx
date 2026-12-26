@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import cloud from "./art/cloud.jpg";
 import { Badge } from "./badge";
 import { sawStory, unshare } from "./friend-actions";
+import { WeekCard } from "./week-card";
 import type { Ring } from "@/lib/profile";
 
 const SHOW = 6000; // ms each story stays up
@@ -41,7 +42,7 @@ export function Stories({ rings, now }: { rings: Ring[]; now: number }) {
           <button type="button" className="turn left" aria-label="Back" onClick={back} /><button type="button" className="turn right" aria-label="Next" onClick={next} autoFocus />
           <div className="ticks" aria-hidden="true">{ring.stories.map((s, i) => <i key={s.id} className={i < at.story ? "past" : i === at.story ? "now" : ""}><b key={story.id} style={{ animationDuration: `${SHOW}ms` }} /></i>)}</div>
           <div className="who"><Face name={ring.name} picture={ring.picture} /><Link href={ring.mine ? "/profile" : `/u/${ring.username}`} onClick={() => go(null)}>{ring.mine ? "You" : ring.name}</Link><small>{ago(story.at, now)}</small><button type="button" className="plain" onClick={close}>Close</button></div>
-          <div className="what" aria-live="polite">{story.title.startsWith("Earned") && <Badge badge={story.kind} />}<h2>{story.title}</h2>{story.caption && <p>{story.caption}</p>}</div>
+          <div className="what" aria-live="polite">{story.title.startsWith("Earned") && <Badge badge={story.kind} />}{story.week ? <WeekCard week={story.week} /> : <h2>{story.title}</h2>}{story.caption && <p>{story.caption}</p>}</div>
           {ring.mine && <div className="mine"><small>{story.by.length ? `Seen by ${story.by.join(", ")}` : "Nobody has seen this yet"}</small><button type="button" className="plain" onClick={async () => { await unshare(story.id); close(); }}>Take it down</button></div>}
         </>}
       </dialog>

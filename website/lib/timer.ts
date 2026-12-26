@@ -7,19 +7,21 @@ export type Lengths = { focus: number; rest: number; long: number };
 export type Timer = { state: "studying" | "paused" | "break" | "ready"; goal_id: string | null; subject: string; study: boolean; round: number; next: number; // study: whether its goal has a set time, so it counts as focus time
   endsAt: number; // when the round or break ends, in ms; while paused, how long is left
   length: number; // of the round or break, in ms
+  room: string | null; // the timer it shares with others, see lib/together.ts
 };
 export const SUBJECT = 80; // letters
+export const APART = 30 * 60e3; // after this long paused, or with the break over, you're not together any more
 export const ROUNDS = 4, FORGET_HOURS = 3; // after this long away, counting starts again at round 1
 
-type Row = { goal_id: string | null; subject: string | null; study: boolean; round: number; planned: number; started: number; paused: number | null; idle: number; ended: number | null };
+type Row = { goal_id: string | null; subject: string | null; study: boolean; round: number; planned: number; started: number; paused: number | null; idle: number; ended: number | null; room: string | null };
 export function timerState(r: Row | undefined, l: Lengths, now: number): Timer | null {
   if (!r || r.ended !== null) return null;
-  const length = r.planned * 60e3, endsAt = r.started + r.idle * 1000 + length, base = { goal_id: r.goal_id, subject: r.subject ?? "", study: r.study, round: r.round, next: (r.round % ROUNDS) + 1 };
-  if (r.paused !== null) return { ...base, state: "paused", endsAt: Math.max(0, endsAt - r.paused), length };
+  const length = r.planned * 60e3, endsAt = r.started + r.idle * 1000 + length, base = { goal_id: r.goal_id, subject: r.subject ?? "", study: r.study, round: r.round, next: (r.round % ROUNDS) + 1, room: r.room };
+  if (r.paused !== null) return { ...base, room: now < r.paused + APART ? r.room : null, state: "paused", endsAt: Math.max(0, endsAt - r.paused), length };
   if (now < endsAt) return { ...base, state: "studying", endsAt, length };
   const rest = (r.round % ROUNDS === 0 ? l.long : l.rest) * 60e3;
   if (now < endsAt + rest) return { ...base, state: "break", endsAt: endsAt + rest, length: rest };
-  return now < endsAt + FORGET_HOURS * 3600e3 ? { ...base, state: "ready", endsAt: 0, length: 0 } : null;
+  return now < endsAt + FORGET_HOURS * 3600e3 ? { ...base, room: now < endsAt + rest + APART ? r.room : null, state: "ready", endsAt: 0, length: 0 } : null;
 }
 
 const FINISHED = "paused_at is null and now() >= started_at + make_interval(secs => paused_seconds + planned_minutes * 60)";
@@ -35,7 +37,7 @@ export async function setLengths(q: Query, userId: string, l: Lengths) {
 export type TimerNow = { id: string; timer: Timer | null; now: number; lengths: Lengths };
 export async function timersNow(q: Query, viewer: string, ids: string[]): Promise<TimerNow[]> {
   const rows = await q<Row & Lengths & { id: string; now: number }>(
-    `select u.id::text, u.focus_minutes as focus, u.break_minutes as rest, u.long_break_minutes as "long", ${ms("now()")} as now, s.goal_id::text, case when ${may("u.id", "g.sees", "$2::bigint")} then s.subject end as subject, g.target_minutes is not null as study, s.round,
+    `select u.id::text, u.focus_minutes as focus, u.break_minutes as rest, u.long_break_minutes as "long", ${ms("now()")} as now, s.goal_id::text, case when ${may("u.id", "g.sees", "$2::bigint")} then s.subject end as subject, g.target_minutes is not null as study, s.round, s.room::text,
        s.planned_minutes as planned, ${ms("s.started_at")} as started, ${ms("s.paused_at")} as paused, s.paused_seconds as idle, ${ms("s.ended_at")} as ended
      from users u left join lateral (select * from sessions where user_id = u.id and started_at is not null order by started_at desc, id desc limit 1) s on true
      left join goals g on g.id = s.goal_id
@@ -49,19 +51,28 @@ export const timerKey = (t: Timer | null) => (t ? [t.state, t.round, Math.round(
 export const timerNow = async (q: Query, userId: string) => (await timersNow(q, userId, [userId]))[0];
 
 const cleanName = (s: string) => s.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, SUBJECT);
-export async function startRound(q: Query, userId: string, today: string, goalId: string, subject: string) {
-  const { timer, lengths } = await timerNow(q, userId);
+// The round somebody else in the room is in, if one is going. Starting or carrying on in a room means joining that one, so everybody ends together.
+export async function ahead(q: Query, userId: string, room: string | null | undefined) {
+  if (!room) return null;
+  const ends = "s.started_at + make_interval(secs => s.paused_seconds + s.planned_minutes * 60)";
+  return (await q<{ id: string; ends: number; left: number; round: number; name: string }>(`select ${ms(ends)} as ends, extract(epoch from ${ends} - now())::float8 as left, s.round, u.id::text, u.name from sessions s join users u on u.id = s.user_id
+    where s.room = $1 and s.user_id <> $2 and s.open and s.paused_at is null and u.banned_at is null and now() < ${ends} - interval '5 seconds' order by 1 desc limit 1`, [room, userId]))[0] ?? null;
+}
+// A shorter round for someone who comes in late: whole minutes, and the odd seconds taken off the pause, so it ends when the others' does.
+const LATE = (minutes: string, ends: string, since: string) => `(round(${ends}::float8 / 1000 - extract(epoch from ${since})) - ${minutes} * 60)::int`;
+export async function startRound(q: Query, userId: string, today: string, goalId: string, subject: string, room?: string | null) {
+  const [{ timer, lengths }, with_] = await Promise.all([timerNow(q, userId), ahead(q, userId, room)]), planned = with_ ? Math.max(1, Math.ceil(with_.left / 60)) : lengths.focus;
   await q(`update sessions set open = false where user_id = $1 and open and ${FINISHED}`, [userId]);
   // By the goal's line, not the version: the page may still be showing yesterday's.
   // Only one can be open per person: the database refuses a second, even from two taps at once.
-  const name = cleanName(subject), round = timer ? timer.next : 1;
-  if (!goalId) return (await q("insert into sessions (user_id, day, subject, round, planned_minutes, started_at, open) values ($1, $2::date, nullif($3, ''), $4, $5, now(), true) on conflict (user_id) where open do nothing returning id", [userId, today, name, round, lengths.focus])).length > 0;
+  const name = cleanName(subject), round = with_?.round ?? (timer ? timer.next : 1), ends = with_?.ends ?? null, late = (n: number, e: number) => `case when $${e}::float8 is null then 0 else ${LATE(`$${n}::int`, `$${e}`, "now()")} end`;
+  if (!goalId) return (await q(`insert into sessions (user_id, day, subject, round, planned_minutes, started_at, open, room, paused_seconds) values ($1, $2::date, nullif($3, ''), $4, $5::int, now(), true, $6::bigint, ${late(5, 7)}) on conflict (user_id) where open do nothing returning id`, [userId, today, name, round, planned, room ?? null, ends])).length > 0;
   const made = await q(
-    `insert into sessions (goal_id, user_id, day, subject, round, planned_minutes, started_at, open)
-     select g.id, g.user_id, $3::date, coalesce(nullif($4, ''), case when g.target_minutes is null then left(g.title, 40) end), $5, $6, now(), true from goals g
+    `insert into sessions (goal_id, user_id, day, subject, round, planned_minutes, started_at, open, room, paused_seconds)
+     select g.id, g.user_id, $3::date, coalesce(nullif($4, ''), case when g.target_minutes is null then left(g.title, 40) end), $5, $6::int, now(), true, $7::bigint, ${late(6, 8)} from goals g
      where g.user_id = $1 and coalesce(g.line, g.id) = (select coalesce(line, id) from goals where id = $2) and g.starts_on <= $3::date and (g.ends_on is null or g.ends_on >= $3::date)
      on conflict (user_id) where open do nothing returning id`,
-    [userId, goalId, today, name, round, lengths.focus]);
+    [userId, goalId, today, name, round, planned, room ?? null, ends]);
   return made.length > 0;
 }
 // What the notch offers to start: the last one timed first, with its subject if that was today, then study goals before the rest.
@@ -78,17 +89,27 @@ export const lastLoose = async (q: Query, userId: string, today: string) => (awa
 // The goal picked in the notch, or whatever was timed last. A goal that is only ticked off never starts by itself the first time.
 export async function startFrom(q: Query, userId: string, today: string, goal?: string) {
   if (goal) return void (await startRound(q, userId, today, goal, await newName(q, userId, today, goal)));
-  const loose = await lastLoose(q, userId, today), g = loose === null ? (await studyGoals(q, userId, today)).find((g) => g.studied || g.study) : { id: "", subject: loose };
+  const g = await lastWas(q, userId, today);
   if (g) await startRound(q, userId, today, g.id, g.subject);
+}
+export async function lastWas(q: Query, userId: string, today: string) {
+  const loose = await lastLoose(q, userId, today);
+  return loose === null ? (await studyGoals(q, userId, today)).find((g) => g.studied || g.study) : { id: "", subject: loose };
 }
 // The next round carries on with the same goal and subject.
 export async function nextRound(q: Query, userId: string, today: string) {
   const { timer: t } = await timerNow(q, userId);
-  if (t) await startRound(q, userId, today, t.goal_id ?? "", t.subject);
+  if (t) await startRound(q, userId, today, t.goal_id ?? "", t.subject, t.room);
 }
 export const pauseRound = (q: Query, userId: string) => q(`update sessions set paused_at = now() where user_id = $1 and open and paused_at is null and not (${FINISHED})`, [userId]);
-export const resumeRound = (q: Query, userId: string) =>
-  q("update sessions set paused_seconds = paused_seconds + extract(epoch from now() - paused_at)::int, paused_at = null where user_id = $1 and open and paused_at is not null", [userId]);
+export async function resumeRound(q: Query, userId: string) {
+  const { timer: t } = await timerNow(q, userId), with_ = t?.state === "paused" ? await ahead(q, userId, t.room) : null;
+  if (with_ && with_.round === t!.round) { // the others went on: their end is this one's too. In a later round already, this one is finished alone first
+    const done = "greatest(1, ceil(($2::float8 / 1000 - extract(epoch from started_at) - paused_seconds - extract(epoch from now() - paused_at)) / 60))::int";
+    return q(`update sessions set planned_minutes = ${done}, paused_seconds = ${LATE(done, "$2", "started_at")}, paused_at = null where user_id = $1 and open and paused_at is not null`, [userId, with_.ends]);
+  }
+  return q("update sessions set paused_seconds = paused_seconds + extract(epoch from now() - paused_at)::int, paused_at = null, room = $2::bigint where user_id = $1 and open and paused_at is not null", [userId, t?.room ?? null]);
+}
 // Ending early keeps the minutes done so far.
 export const endRound = (q: Query, userId: string) => q(`update sessions set ended_at = coalesce(paused_at, now()), paused_at = null, open = false where user_id = $1 and open and not (${FINISHED})`, [userId]);
 // Leaving during a break, or not wanting another round: the finished round stays counted in full.

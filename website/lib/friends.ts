@@ -1,5 +1,6 @@
 // Who knows whom. One person asks, the other accepts or declines, and only accepted friends see anything about each other.
 import type { Query } from "./db.ts";
+import { isBot } from "./named.ts";
 import { PICTURE } from "./picture.ts";
 import { progress, type Progress } from "./progress.ts";
 import { may } from "./sees.ts";
@@ -12,7 +13,7 @@ export type Hit = (typeof HITS)[number];
 export const DID: Record<Hit, string> = { bonk: "bonked", scratch: "scratched", slipper: "threw a slipper at" };
 export type Seen = { id: string; kind: Hit; why: string | null; day: string; from: string; to: string }; // from and to: a name, or "You"
 export type CantHit = "studying" | "done" | "already" | "taken" | "yours";
-export type Friend = Progress & { doing: "studying" | "active" | "break" | "paused" | null; subject: string; left: number; cant: CantHit | null; by: string | null }; // by: the friend who hit them today, when it wasn't you
+export type Friend = Progress & { doing: "studying" | "active" | "break" | "paused" | null; subject: string; left: number; cant: CantHit | null; by: string | null; join: boolean; with: boolean }; // join: they have a timer going that you can come along on. with: you're on it already. by: the friend who hit them today, when it wasn't you
 
 // Someone who was turned down still sees "asked": nobody is told they were declined.
 export const LINK = `case when u.id = $1 then 'you' when f.accepted_at is not null then 'friend' when f.from_id = $1 and not f.taken_back then 'asked' when f.to_id = $1 and f.declined_at is null and not f.taken_back then 'asking' else 'none' end as link`;
@@ -69,13 +70,13 @@ export const friendsNow = async (q: Query, me: string, zone: string, now = new D
 // The same for a study group. Hits are still only for friends: hit() looks among those.
 export async function peopleNow(q: Query, me: string, ids: string[], zone: string, now = new Date()): Promise<Friend[]> {
   if (!ids.length) return [];
-  const [people, timers, hits] = await Promise.all([progress(q, me, [...ids, me], zone, now), timersNow(q, me, ids),
+  const [people, timers, hits] = await Promise.all([progress(q, me, [...ids, me], zone, now), timersNow(q, me, [...ids, me]),
     q<{ from: string; to: string; day: string; name: string | null }>(`select from_id::text as "from", to_id::text as "to", day::text, (select u.name from friends f join users u on u.id = f.friend_id where f.user_id = $1 and f.friend_id = p.from_id) as name from pokes p where to_id = any($2::bigint[])`, [me, [...ids, me]])]);
-  const mine = people.find((p) => p.id === me)!, hitsOn = (to: Progress) => hits.filter((h) => h.to === to.id && h.day === to.day);
+  const mine = people.find((p) => p.id === me)!, room = timers.find((x) => x.id === me)?.timer?.room, hitsOn = (to: Progress) => hits.filter((h) => h.to === to.id && h.day === to.day);
   return people.filter((p) => p.id !== me).map((p): Friend => {
     const t = timers.find((x) => x.id === p.id)!, doing = t.timer && t.timer.state !== "ready" ? (t.timer.state === "studying" && !t.timer.study ? "active" : t.timer.state) : null;
     const taken = hitsOn(p), own = taken.some((h) => h.from === me);
-    return { ...p, doing, by: own ? null : taken.find((h) => h.name)?.name ?? null, subject: t.timer?.subject ?? "", left: !doing ? 0 : Math.ceil((doing === "paused" ? t.timer!.endsAt : t.timer!.endsAt - t.now) / 60e3),
+    return { ...p, doing, join: Boolean(doing) && p.shows && !isBot(p.username), with: Boolean(room && doing && room === t.timer!.room), by: own ? null : taken.find((h) => h.name)?.name ?? null, subject: t.timer?.subject ?? "", left: !doing ? 0 : Math.ceil((doing === "paused" ? t.timer!.endsAt : t.timer!.endsAt - t.now) / 60e3),
       cant: finished(p) ? "done" : doing && doing !== "paused" ? "studying" : own ? "already" : taken.length ? "taken" : hitsOn(mine).some((h) => h.from === p.id) && !finished(mine) ? "yours" : null };
   }).sort((a, b) => Number(b.doing === "studying") - Number(a.doing === "studying") || Number(b.today.total > 0) - Number(a.today.total > 0) || a.name.localeCompare(b.name));
 }

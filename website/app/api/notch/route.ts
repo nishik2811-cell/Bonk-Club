@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { tellHits } from "@/lib/friends";
 import { isHere, quiet, saveQuiet, stir } from "@/lib/quiet";
 import * as timer from "@/lib/timer";
+import { hangUp } from "@/lib/together";
 
 // What the notch may do, with its own key and never with the site's cookie.
 export async function POST(req: Request) {
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
   else if (what === "stop") await timer.stopRounds(query, p.id);
   else if (what === "next") await timer.nextRound(query, p.id, today);
   else if (what !== "look" && what !== "goals") return Response.json({ error: "unknown" }, { status: 400 });
+  if (what === "end" || what === "stop") await hangUp(query, p.id);
   const { timer: t, now, lengths } = await timer.timerNow(query, p.id);
   const goals = t ? [] : await timer.studyGoals(query, p.id, today), loose = t ? null : await timer.lastLoose(query, p.id, today), before = loose !== null ? loose || "Focus session" : goals[0]?.studied ? goals[0].subject || goals[0].title : null; // what Resume previous goes back to
   const hits = t?.state === "studying" ? [] : await tellHits(query, p.id); // never in the middle of a round

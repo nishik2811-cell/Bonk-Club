@@ -12,7 +12,7 @@ export type Score = { id: string; name: string; username: string; rank: number; 
 export type Square = { day: string; minutes: number; done: number; total: number; level: number };
 export type Stats = { days: string[]; scores: Score[] };
 
-export async function stats(q: Query, viewer: string, ids: string[], zone: string, range: number, now = new Date()): Promise<Stats> {
+export async function stats(q: Query, viewer: string, ids: string[], zone: string, range: number, now = new Date(), over = false): Promise<Stats> { // over: the last day is finished too, so it can be a missed one
   const today = dayFor(zone, now), days = Array.from({ length: range }, (_, i) => addDays(today, i - range + 1));
   const people = await q<{ id: string; name: string; username: string; time_zone: string }>(`select u.id::text, u.name, u.username, u.time_zone from users u where u.id = any($1::bigint[]) and u.email_verified_at is not null and ${may("u.id", "u.sees", "$2::bigint")} order by u.name, u.id`, [ids, viewer]);
   const who = people.map((p) => p.id);
@@ -33,7 +33,7 @@ export async function stats(q: Query, viewer: string, ids: string[], zone: strin
     return {
       hits: took, taken: Object.values(took).reduce((a, b) => a + b, 0), given: hits.reduce((n, h) => n + (h.from_id === p.id ? h.n : 0), 0),
       id: p.id, name: p.name, username: p.username, rank: 0, daily, minutes: daily.reduce((a, b) => a + b, 0), byHand: sum((d) => mine.get(d)?.by_hand ?? 0),
-      done: sum((d) => Number(set.has(d) && set.get(d)!.done === set.get(d)!.total)), total: sum((d) => Number(set.has(d) && (d !== today || set.get(d)!.done === set.get(d)!.total))),
+      done: sum((d) => Number(set.has(d) && set.get(d)!.done === set.get(d)!.total)), total: sum((d) => Number(set.has(d) && (over || d !== today || set.get(d)!.done === set.get(d)!.total))),
     };
   }).sort((a, b) => b.minutes - a.minutes);
   for (const s of scores) s.rank = 1 + scores.filter((o) => o.minutes > s.minutes).length; // the same time is the same place

@@ -9,6 +9,7 @@ export const TROUBLE: Record<Trouble, string> = {
   failed: "Classroom didn't answer. Try again in a bit.",
 };
 export const isBot = (username: string) => username.endsWith("_bot");
+export const botName = (name: string) => { const n = name.normalize("NFKD").toLowerCase().replace(/[^a-z]/g, "").slice(0, 16); return n.length > 1 ? `${n}_bot` : null; };
 // The colours someone can give things in their calendar.
 export const COLORS = ["orange", "pink", "yellow", "green", "blue", "purple", "grey"] as const;
 export type Color = (typeof COLORS)[number];

@@ -1,4 +1,5 @@
 "use client";
+import { DayPicks } from "../day-picks";
 import { LectureBox, useLectures } from "../planner/lectures";
 import { startTransition, useActionState, useEffect, useOptimistic, useState } from "react";
 import { addTodo, makeExamPlan, moveTodo, paintTodo, removeExam, removeTodo, saveExam, tickTodo } from "../calendar-actions";
@@ -60,7 +61,7 @@ export function ExamPlanForm({ exams, start }: { exams: Exam[]; start?: { level?
       <fieldset><legend>The most time you have in a day (optional)</legend><div className="length">
         <label><input name="hours" type="number" inputMode="numeric" min={0} max={16} defaultValue={minutes && Math.floor(minutes / 60)} /><span>hours</span></label>
         <label><input name="minutes" type="number" inputMode="numeric" min={0} max={59} defaultValue={minutes && minutes % 60} /><span>minutes</span></label></div><small>Leave it empty and the planner tells you how long to study each day.</small></fieldset>
-      <fieldset><legend>Which days can you study?</legend><div className="choices days">{WEEKDAYS.map((d, i) => <label key={d}><input type="checkbox" name="day" value={i} defaultChecked={Boolean(days & (1 << i))} aria-label={d} /><span aria-hidden="true">{d.slice(0, 3)}</span></label>)}</div></fieldset>
+      <fieldset><legend>Which days can you study?</legend><DayPicks days={days} /></fieldset>
       <small>What you type goes to a search service and an AI, so leave out names and anything private.</small>
       {state?.error && <p className="problem" role="alert">{state.error}</p>}
       <button disabled={busy || files.reading}>{busy ? "Starting…" : "Plan my exams"}</button>

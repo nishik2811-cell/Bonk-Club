@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { saveGoal } from "../goal-actions";
+import { DayPicks } from "../day-picks";
 import { SeesField } from "../sees";
-import { EVERY_DAY, WEEKDAYS } from "@/lib/days";
+import { EVERY_DAY } from "@/lib/days";
 import type { Sees } from "@/lib/sees";
 
 type Start = { sees: Sees; id: string; title: string; days: number; target_minutes: number | null; is_new: boolean; planned?: boolean };
@@ -37,9 +38,7 @@ export function GoalForm({ goal, onSaved }: { goal?: Start; onSaved?: () => void
       )}
       <fieldset>
         <legend>Which days?</legend>
-        <div className="choices days">
-          {WEEKDAYS.map((d, i) => <label key={d}><input type="checkbox" name="day" value={i} defaultChecked={Boolean(days & (1 << i))} aria-label={d} /><span aria-hidden="true">{d.slice(0, 3)}</span></label>)}
-        </div>
+        <DayPicks days={days} />
       </fieldset>
       </>}
       <SeesField sees={goal?.sees} />

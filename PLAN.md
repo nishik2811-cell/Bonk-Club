@@ -45,12 +45,15 @@ You asked for these while trying the site:
 - **Plans stay off the calendar** unless you want them there: the planner asks once in the plan's chat, and you can say yes, no, or which parts and how to write them.
 - **One tick for a plan's whole day:** the box beside its name does everything it has that day, and its goal counts as done for the day.
 - **Focus sessions** (the Focus page, `/study`) can be for anything. The name is optional: type it, pick a suggestion from today's plan, goals and to-dos, or leave it empty for "New session 1". Any session can be renamed or moved to another goal. With no goal it counts towards nothing, and friends only see that you're focusing.
+- **Focus together:** ask friends along, or join one who's going if you can see how they're doing. Everyone gets a round of their own that ends at the same moment, and the minutes go to their own goals. Pausing or leaving only stops yours. People who aren't friends are only counted, and up to 10 can be on one timer. **(10 is my call)**
+- **The weekly recap** covers last week: hours, what it went on, days finished, the streak by Sunday, your place among friends, and who got bonked. It's yours until you put it on your story, from the recap, the Week page or the You page. Friends only see the names of people they're friends with, and never your time without a goal.
+- **A short guide** opens once for new people: three first steps that tick themselves off, and one line on what each page is for. It can be skipped, and opened again from the You page.
 - **The planner plans anything:** studying, the gym, editing a video, a project.
 - **Desk Cat keeps up:** while the site is open it looks every 3 seconds, otherwise every 15 (`here` in `website/lib/quiet.ts`). Start new starts at once when there's one goal.
 - **The opening** plays once per tab and on every reload.
 - **Username:** three free suggestions, nobody can have the same one, and changing it needs a PIN by email.
 - **Light or dark:** follows your device, or your choice on the You page.
-- **Study bots:** Riya, Ishaan and Myra (`website/lib/bots.ts`), marked as bots. They study most days, accept requests after a minute, join groups, hit back, and Ishaan hits people who slack off in the evening. Nothing runs while nobody's on the site: the next visit fills in what they've done.
+- **Study bots:** Riya, Ishaan and Myra (`website/lib/bots.ts`), marked as bots. They study most days, accept requests after a minute, join groups, hit back, and Ishaan hits people who slack off in the evening. Nothing runs while nobody's on the site: the next visit fills in what they've done. The admin page can add bots (up to 7, so they fit in one group with someone), change what they do, let them rest, or remove them. **(7 is my call)**
 
 ## What it's for
 
@@ -185,7 +188,9 @@ Inspired by [quynh.moe](https://quynh.moe/): calm, lots of empty space, one big 
 - You can tick a plan's topics off yourself, or the timer does it. Ticks move the plan along; study time and streaks still come only from the timer. A topic can be deleted, but not the last one.
 - A plan shorter than a week uses every one of its days.
 - Lectures are learned in the order of the numbers in their names. Without numbers it goes by the day they were uploaded to Google, and if that isn't known it asks in the chat and follows the answer.
+- Which file and pages each day is for is worked out by the site, not the AI, so every file gets its turn. The answer is checked against that, and asked for once more if a file is missing. Question papers come after the lectures, one at a time if there's room.
 - You change the plan by chatting with it. It knows which day each topic is on, and your other goals, to-dos, exams and class hours. Nothing from Google Classroom goes to the AI, except lectures you pick yourself.
+- It knows your other plans. A file that's already in one is left out of a new one, and the chat says which plan has it, with a link. Any two that aren't for exams can be merged: what's left of both goes into the one that's further along, and the other closes once that has worked.
 - It searches the web for things like the syllabus, good resources and sensible pacing, then drafts a day-by-day plan with links to its sources.
 - You tap "Use this plan" once. After that it fills in your goals by itself: each day shows that day's topic and study time, and the timer is already set to that topic. **(the one-tap OK is my call)**
 - **It updates itself every week.** The first time you open the site in a new week, it looks at what you finished and missed, then reworks the days ahead. You see a short note saying what changed. **(weekly is my call)**
