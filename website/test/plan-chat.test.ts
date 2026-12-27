@@ -45,6 +45,13 @@ test("a plan that hasn't started can get another length, days, time and name", a
   assert.deepEqual([now.span, now.days, now.minutes, now.base, now.count, now.goal, now.note, topics.length], [21, 0b101, 60, 45, 6, "Physics", "Changed.", 6]);
   assert.deepEqual(searched, ["physics syllabus"]); assert.match(asks[1], /3 weeks, only Mon and Wed/);
 });
+test("a course linked in the chat is opened and the plan written from it, and it's remembered", async () => {
+  const u = await draft(), was = globalThis.fetch, link = "https://c.example/course/ml"; let opened = 0;
+  globalThis.fetch = (async (url: any, o: any) => { if (!String(url).endsWith("/extract")) return was(url, o); opened++; return Response.json({ results: [{ url: link, title: "ML Bootcamp", raw_content: "Python, statistics and regression. ".repeat(10) }] }); }) as any;
+  await tell(u, D(0), `follow ${link}`, { say: "Sure.", change: "Follow the course ML Bootcamp." });
+  assert.match(asks[0], /Pages they linked[^]*- ML Bootcamp: Python[^]*say now: follow “ML Bootcamp” \(a page they linked, opened/); assert.match(asks[1], /\[1\] \(their link\) ML Bootcamp/); assert.deepEqual(searched, ["ML Bootcamp curriculum sections total hours", "ML Bootcamp syllabus"]);
+  asks = []; await tell(u, D(0), "make it 3 weeks", { say: "Sure.", length: "3 weeks" }); assert.match(asks[1], /\(their link\) ML Bootcamp/); assert.equal(opened, 2);
+});
 test("in a plan that's going, what's done stays, today's time stays, and the rest fits", async () => {
   const u = await draft(); await p.usePlan(q, u, D(0), "friends"); await study(u, D(0), 95); await study(u, D(1), 95);
   await p.settle(q, u, D(2));
@@ -138,6 +145,8 @@ test("with no time given, it says how long to study each day and plans with that
   await ai.draftPlan(q, r.id, d, D(0)); const now = (await p.newPlan(q, u, D(0)))!;
   assert.deepEqual([now.state, now.daily, now.count], ["draft", 150, 14]); assert.match(now.note!, /^I'd give this about 2h\s30\smin a day\. It's about 35 hours\./);
   assert.equal(ai.readAdvice('{"minutes": 5000}').minutes, 750); assert.throws(() => ai.readAdvice('{"minutes": "lots"}'));
+  assert.equal(ai.readAdvice('{"total_hours": 148, "minutes": 245}', 60).minutes, 190); // 2h 30m a day, and room to catch up
+  assert.deepEqual(ai.readAdvice('{"total_hours": 149, "minutes": 60, "why": "It does not fit."}', 60, true), { minutes: 190, why: "The course is about 149 hours in all, with practice." }); assert.equal(ai.readAdvice('{"total_hours": 149, "minutes": 60, "why": "It does not fit."}', 10, true).why, "It does not fit.");
 });
 test("an exam in two days gives every subject time, the next one's last", async () => {
   const u = await person(); for (const [s, d] of [["Maths", 2], ["Physics", 3]] as const) await saveExam(q, u, D(0), null, { subject: s, day: D(d), at: null, feel: 2, parts: "", color: "orange" });

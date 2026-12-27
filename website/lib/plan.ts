@@ -41,14 +41,18 @@ export async function plansLeft(q: Query, me: string) {
 const SLACK = 5; // minutes that don't matter
 
 export const plain = (s: string, most: number) => s.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, most).trim();
+// The pages someone points to in what they typed, newest first if it's a chat.
+const LINK = /https?:\/\/[^\s<>"“”']+/gi;
+export const linksIn = (s: string) => [...new Set((s.match(LINK) ?? []).map((l) => l.replace(/[).,!?;:\]]+$/, "")).filter((l) => URL.canParse(l)))].slice(0, 3);
+export const unlinked = (s: string) => s.replace(LINK, " ").replace(/\s+/g, " ").trim();
 export function cleanPlan(d: { goal: string; level: string; span: number; days: number[]; minutes: number }, today: string): PlanInput | string {
-  const goal = plain(d.goal, 200), days = d.days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).reduce((m, n) => m | (1 << n), 0);
+  const typed = plain(d.goal, 1000), links = linksIn(typed), goal = plain(unlinked(typed), 200) || (links[0] ?? "").slice(0, 200), days = d.days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).reduce((m, n) => m | (1 << n), 0);
   if (goal.length < 3) return "Say what you want to get done.";
   if (!(Number.isInteger(d.span) && d.span >= 1 && d.span <= MOST_SPAN)) return "Pick between a day and a year.";
   if (!days) return "Pick at least one day.";
   if (!studyDays(days, today, addDays(today, d.span - 1)).length) return "None of the days you picked fall in that time.";
   if (d.minutes !== 0 && !(Number.isInteger(d.minutes) && d.minutes >= 10 && d.minutes <= MOST_MINUTES)) return "Pick a time between 10 minutes and 16 hours a day, or leave it empty."; // 0: the planner says how much it takes
-  return { goal, level: plain(d.level, 200), span: d.span, days, minutes: d.minutes };
+  return { goal, level: plain([d.level, ...links].join(" "), 1000), span: d.span, days, minutes: d.minutes };
 }
 export const perWeek = (mask: number) => [0, 1, 2, 3, 4, 5, 6].filter((n) => mask & (1 << n)).length;
 // How a day's time is shared out: a free day gets more, a full one less. Someone has about 10 hours to use in a day, whatever is on

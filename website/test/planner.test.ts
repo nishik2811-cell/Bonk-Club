@@ -81,6 +81,39 @@ test("with lectures it looks for practice, not a syllabus, and lists no pages it
   assert.equal(ai.readWeights('{"lectures":[{"n":1,"hours":2,"hard":1,"about":"  log recovery "}]}', lectures)[0].about, "log recovery");
   assert.ok(((await make(await person())) as p.Plan).sources.length, "without lectures the pages are still listed");
 });
+const course = "https://www.udemy.example/course/ml-bootcamp", LESSON = `${course}/learn/lecture/44080290#overview`;
+const opens = (urls: string[]) => { const was = globalThis.fetch; globalThis.fetch = (async (url: any, o: any) => { if (!String(url).endsWith("/extract")) return was(url, o); const body = JSON.parse(o.body); calls.push({ url: String(url), body }); return Response.json({ results: body.urls.filter((u: string) => urls.includes(u) || !u.endsWith("#overview")).map((u: string) => ({ url: u, title: urls.includes(u) ? "ML Bootcamp | Udemy" : "Learn Anything | Udemy", raw_content: "![logo](https://x.example/a.png) [Python lists](https://x.example/b) and tuples. ".repeat(20) })) }); }) as any; };
+// Like the real one: without a sign-in every lesson answers with the front page.
+test("a link is opened, also when it's a lesson behind a sign-in, and the plan is written from that course", async () => {
+  opens([course]); answer = () => days(7, [1]);
+  const clean = p.cleanPlan({ goal: "AI/ML course", level: `Beginner. ${LESSON}`, span: 7, days: [0, 1, 2, 3, 4, 5, 6], minutes: 120 }, D(0)) as p.PlanInput, plan = (await make(await person(), clean)) as p.Plan;
+  assert.deepEqual([plan.goal, plan.sources], ["AI/ML course", [{ title: "ML Bootcamp", url: course }]]);
+  assert.deepEqual(calls.filter((c) => c.url.endsWith("/search")).map((c) => c.body.query), ["ML Bootcamp curriculum sections total hours", "ML Bootcamp syllabus"]);
+  const asked = calls.at(-1)!.body.messages; assert.match(asked[1].content, /\[1\] \(their link\) ML Bootcamp\nPython lists and tuples/); assert.match(asked[0].content, /the plan is that course/);
+  const only = p.cleanPlan({ goal: LESSON, level: "", span: 7, days: [0, 1, 2, 3, 4, 5, 6], minutes: 120 }, D(0)) as p.PlanInput; assert.equal(only.level, LESSON.split(" ")[0]);
+  assert.equal(((await make(await person(), only)) as p.Plan).goal, "ML Bootcamp", "only a link: the page names the plan");
+});
+test("of a page about the very course they linked, the whole list of sections is used", async () => {
+  opens([course]); const was = globalThis.fetch, md = `# ML Bootcamp\nAn overview.\n\n### Syllabus\n\n${Array.from({ length: 49 }, (_, i) => `* Section ${i + 1}`).join("\n")}`;
+  globalThis.fetch = (async (url: any, o: any) => (String(url).endsWith("/search") ? Response.json({ results: [{ title: "ML, Bootcamp", url: "https://other.example/c", content: "Another one", raw_content: md }, { title: "Online Course: ML Bootcamp", url: "https://list.example/c", content: "few lines", raw_content: md }] }) : was(url, o))) as any;
+  let k = 0; answer = (b) => (b.messages[0].content.includes('"skip"') ? { hours: { 1: 1, 49: 9 }, skip: Array.from({ length: 43 }, (_, i) => i + 2), missing: [{ name: "LessonX", after: 45, hours: 3 }] } : k++ ? { note: "", days: ["1", "Section 46", "LessonX", "Section 47", "Section 48", "Section 49", "Section 49"].map((x, i) => ({ topic: `${x} ${i} Section`, task: "Watch", sources: [1] })) } : { note: "", days: Array.from({ length: 7 }, (_, i) => ({ topic: `Other${i}`, task: "Watch" })) });
+  await make(await person(), { ...want, level: LESSON }); assert.equal(k, 2, "one that doesn't follow the course is asked for again"); const asked = calls.at(-1)!.body.messages[1].content;
+  assert.match(asked, /\[2\] \(its sections\) Online Course: ML Bootcamp\n### Syllabus \* Section 1 .*\* Section 49/); assert.match(asked, /Day 1: Section 1\nDay 2: Section 45\nDay 3: LessonX\nDay 4: Section 46\nDay 5: Section 47\nDay 6: Section 48\nDay 7: Section 49\n.*guess: LessonX\./);
+});
+test("a course's sections are shared over the days in order, none left out and no day empty", () => {
+  const all = Array.from({ length: 52 }, (_, i) => ({ name: `S${i}`, hours: 1 + (i * 7) % 5 + (i === 20 ? 30 : 0) }));
+  for (const n of [1, 2, 7, 30, 51, 52, 60, 200]) { const on = ai.share(all, n), flat = [...new Set(on.flat().map((s) => s.split(" ")[0]))]; assert.equal(on.length, n); assert.ok(on.every((d) => d.length), `${n} days`); assert.deepEqual(flat, all.map((s) => s.name)); }
+  assert.ok(ai.share(all, 60).filter(([s]) => s.startsWith("S20")).length > 3);
+});
+test("a link that can't be opened is said, and there's still a plan", async () => {
+  opens([]); answer = () => days(7);
+  const plan = (await make(await person(), { ...want, level: LESSON })) as p.Plan;
+  assert.equal(plan.state, "draft"); assert.match((await q("select text from plan_chat where plan_id = $1", [plan.id]))[0].text, /couldn't open https:\/\/www\.udemy/);
+});
+test("links in what someone typed", () => {
+  assert.deepEqual(p.linksIn("see (https://a.example/x). and https://a.example/x, https://b.example/y?list=1"), ["https://a.example/x", "https://b.example/y?list=1"]);
+  assert.deepEqual([p.linksIn("no links, http://"), p.unlinked("Learn https://a.example/x Rust")], [[], "Learn Rust"]);
+});
 test("an answer written twice, or with braces in its words, is still read", () => {
   const one = '{"lectures":[{"n":1,"hours":5,"hard":3,"about":"sets {a, b} and \\"trees\\""}]}', all = [{ name: "A", pages: 9, words: 90, text: "" }];
   for (const a of [one, `${one}\n\n${one}`, `Here you go:\n${one}\nDone }`]) assert.equal(ai.readWeights(a, all)[0].hours, 5); assert.throws(() => ai.firstJson('{"a": 1')); assert.throws(() => ai.firstJson("no"));
