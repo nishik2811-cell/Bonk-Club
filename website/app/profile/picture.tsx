@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { openBox } from "../box";
 import { removePicture, savePicture } from "../friend-actions";
 import { Face } from "../stories";
 
@@ -15,7 +16,7 @@ function Crop({ photo, busy, done, cancel }: { photo: Photo; busy: boolean; done
     const keep = (v: number, long: number) => { const most = (long * fit * z - SIDE) / 2; return Math.max(-most, Math.min(most, v)); }; // no empty edges
     return { ...p, zoom: z, x: keep(p.x * grown + (by.x ?? 0), p.image.width), y: keep(p.y * grown + (by.y ?? 0), p.image.height) };
   });
-  useEffect(() => { box.current?.showModal(); }, []);
+  useEffect(() => { openBox(box.current); }, []);
   useEffect(() => {
     const draw = canvas.current!.getContext("2d")!, { image, x, y, zoom } = at, scale = (SIDE / Math.min(image.width, image.height)) * zoom, w = image.width * scale, h = image.height * scale;
     draw.fillStyle = "#fff"; draw.fillRect(0, 0, SIDE, SIDE); draw.imageSmoothingQuality = "high";

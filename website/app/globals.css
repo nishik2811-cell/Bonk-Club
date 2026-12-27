@@ -252,7 +252,7 @@ button.strong:hover { background: var(--hot); border-color: var(--hot); color: #
 .out { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); justify-items: start; }
 .send { display: flex; align-items: center; gap: 14px; }
 
-dialog { border: 0; padding: 0; color: inherit; }
+dialog { border: 0; padding: 0; color: inherit; } dialog:focus { outline: none; }
 dialog::backdrop { background: #1a0902b3; }
 .story { position: fixed; inset: 0; margin: auto; width: min(100vw, 460px); height: min(100dvh, 780px); max-width: none; max-height: none; border-radius: 12px; }
 .story[open] { display: flex; flex-direction: column; justify-content: space-between; padding: 16px 20px 20px; animation: rise .35s cubic-bezier(.2, .8, .2, 1); }

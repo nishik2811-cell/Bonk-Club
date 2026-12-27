@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { readPhoto, saveTimetable, tellTimetable } from "../timetable-actions";
+import { openBox } from "../box";
 import { WEEKDAYS } from "@/lib/days";
 import type { Class, Kind, Line } from "@/lib/timetable";
 
@@ -28,7 +29,7 @@ async function shrink(file: File) {
 
 function Edit({ start, fresh, done, remove, close }: { start: Class; fresh: boolean; done: (c: Class) => void; remove: () => void; close: () => void }) {
   const box = useRef<HTMLDialogElement>(null), [kind, setKind] = useState<Kind>(start.kind), [problem, say] = useState("");
-  useEffect(() => { box.current?.showModal(); }, []);
+  useEffect(() => { openBox(box.current); }, []);
   return (
     <dialog ref={box} className="class-edit" aria-labelledby="class-title" onClose={close} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <form className="goal-form" onSubmit={(e) => {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import cloud from "./art/cloud.jpg";
 import { Badge } from "./badge";
+import { openBox } from "./box";
 import { sawStory, unshare } from "./friend-actions";
 import { WeekCard } from "./week-card";
 import type { Ring } from "@/lib/profile";
@@ -24,7 +25,7 @@ export function Stories({ rings, now }: { rings: Ring[]; now: number }) {
   const next = () => { if (!at || !ring) return; if (at.story + 1 < ring.stories.length) go({ ...at, story: at.story + 1 }); else if (!ring.mine && at.ring + 1 < playing.rings.length) go({ ring: at.ring + 1, story: 0 }); else close(); };
   const back = () => { if (!at) return; if (at.story) go({ ...at, story: at.story - 1 }); else if (at.ring && !playing.rings[at.ring - 1].mine) go({ ring: at.ring - 1, story: playing.rings[at.ring - 1].stories.length - 1 }); };
 
-  useEffect(() => { if (story && !box.current?.open) box.current?.showModal(); if (!story && box.current?.open) box.current.close(); }, [story]);
+  useEffect(() => { if (story && !box.current?.open) openBox(box.current); if (!story && box.current?.open) box.current.close(); }, [story]);
   useEffect(() => {
     if (!story || !ring) return;
     if (!ring.mine && !story.seen) sawStory(story.id);
@@ -39,7 +40,7 @@ export function Stories({ rings, now }: { rings: Ring[]; now: number }) {
       <dialog ref={box} className="story on-art" onClose={() => at && close()} onKeyDown={(e) => { if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft") back(); }}>
         {ring && story && <>
           <Image className="art" src={cloud} alt="" fill sizes="(max-width: 520px) 100vw, 460px" placeholder="blur" />
-          <button type="button" className="turn left" aria-label="Back" onClick={back} /><button type="button" className="turn right" aria-label="Next" onClick={next} autoFocus />
+          <button type="button" className="turn left" aria-label="Back" onClick={back} /><button type="button" className="turn right" aria-label="Next" onClick={next} />
           <div className="ticks" aria-hidden="true">{ring.stories.map((s, i) => <i key={s.id} className={i < at.story ? "past" : i === at.story ? "now" : ""}><b key={story.id} style={{ animationDuration: `${SHOW}ms` }} /></i>)}</div>
           <div className="who"><Face name={ring.name} picture={ring.picture} /><Link href={ring.mine ? "/profile" : `/u/${ring.username}`} onClick={() => go(null)}>{ring.mine ? "You" : ring.name}</Link><small>{ago(story.at, now)}</small><button type="button" className="plain" onClick={close}>Close</button></div>
           <div className="what" aria-live="polite">{story.title.startsWith("Earned") && <Badge badge={story.kind} />}{story.week ? <WeekCard week={story.week} /> : <h2>{story.title}</h2>}{story.caption && <p>{story.caption}</p>}</div>

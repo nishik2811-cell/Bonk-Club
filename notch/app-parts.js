@@ -136,10 +136,12 @@ module.exports = (win, site, press) => {
 
   // ---- a different screen: start again in the right place (growing a shown window leaves parts that can't be clicked)
   const shape = () => { const d = screen.getPrimaryDisplay(); return JSON.stringify([d.bounds, d.workArea, d.scaleFactor]); }, began = shape();
+  // Not app.relaunch on Linux: a copy opened that way may never ask for a password, so it could never be updated.
+  const again = (args) => linux ? require("./update.js").after(process.pid, exe, ...args) : app.relaunch({ args });
   let settle;
   for (const e of ["display-metrics-changed", "display-added", "display-removed"]) screen.on(e, () => {
     clearTimeout(settle);
-    settle = setTimeout(() => { if (shape() === began) return; app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== "--quiet"), "--quiet"] }); app.quit(); }, 1500);
+    settle = setTimeout(() => { if (shape() === began) return; again([...process.argv.slice(1).filter((a) => a !== "--quiet"), "--quiet"]); app.quit(); }, 1500);
   });
 
   app.on("second-instance", byHand); // opened again from the apps menu

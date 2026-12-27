@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, useTransition } from "react";
 import cloud from "../art/cloud.jpg";
+import { openBox } from "../box";
 import { openedRecap, shareRecap } from "../together-actions";
 import { WeekCard } from "../week-card";
 import { minutesText, WEEKDAYS } from "@/lib/days";
@@ -28,7 +29,8 @@ export function RecapStory({ recap: r, card, dates, start, shared }: { recap: Re
   const next = () => (at < last ? go(at + 1) : go(-1)), back = () => go(Math.max(0, at - 1));
 
   useEffect(() => { if (start) open(); }, []);
-  useEffect(() => { if (on && !box.current?.open) box.current?.showModal(); if (!on && box.current?.open) box.current.close(); }, [on]);
+  useEffect(() => { if (on && !box.current?.open) openBox(box.current); if (!on && box.current?.open) box.current.close(); }, [on]);
+  useEffect(() => { if (at === last) openBox(box.current); }, [at]); // its Next button is gone, and the arrow keys still need the focus
   useEffect(() => {
     if (!on || at >= last || matchMedia("(prefers-reduced-motion: reduce)").matches) return; // the card waits for you
     const t = setTimeout(next, SHOW);
@@ -41,11 +43,11 @@ export function RecapStory({ recap: r, card, dates, start, shared }: { recap: Re
       <dialog ref={box} className="story on-art" onClose={() => go(-1)} onKeyDown={(e) => { if (e.key === "ArrowRight" && at < last) next(); if (e.key === "ArrowLeft") back(); }}>
         {on && <>
           <Image className="art" src={cloud} alt="" fill sizes="(max-width: 520px) 100vw, 460px" placeholder="blur" />
-          <button type="button" className="turn left" aria-label="Back" onClick={back} />{at < last && <button type="button" className="turn right" aria-label="Next" onClick={next} autoFocus />}
+          <button type="button" className="turn left" aria-label="Back" onClick={back} />{at < last && <button type="button" className="turn right" aria-label="Next" onClick={next} />}
           <div className="ticks" aria-hidden="true">{[...slides, null].map((_, i) => <i key={i} className={i < at ? "past" : i === at ? "now" : ""}><b key={at} style={{ animationDuration: at === last ? "0s" : `${SHOW}ms` }} /></i>)}</div>
           <div className="who"><b>Your week</b><small>{dates}</small><button type="button" className="plain" onClick={() => go(-1)}>Close</button></div>
           <div className="what" aria-live="polite" key={at}>{at < last ? slides[at] : <WeekCard week={card} />}</div>
-          <div className="mine">{at === last && (sent ? <small role="status">It&apos;s on your story for 24 hours.</small> : <><small>{sent === false ? "That didn't work. You may have shared 10 things today." : "Friends see this card, and only names they know."}</small><button type="button" autoFocus disabled={busy} onClick={put}>Add to story</button></>)}</div>
+          <div className="mine">{at === last && (sent ? <small role="status">It&apos;s on your story for 24 hours.</small> : <><small>{sent === false ? "That didn't work. You may have shared 10 things today." : "Friends see this card, and only names they know."}</small><button type="button" disabled={busy} onClick={put}>Add to story</button></>)}</div>
         </>}
       </dialog>
     </>

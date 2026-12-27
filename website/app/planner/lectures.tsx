@@ -2,6 +2,7 @@
 import { TROUBLE } from "@/lib/named";
 import { createContext, use, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { openBox } from "../box";
 import { postedLectures, takeDriveKey } from "../classroom-actions";
 import { fromDrive, getReady, keep, signedIn, type DriveKeys } from "@/lib/drive";
 import { MOST_LECTURES, nameOf, readLecture, type Lecture } from "@/lib/lectures";
@@ -85,7 +86,7 @@ export function useLectures(form: string, rows?: (n: number[]) => void, had: str
 // React still passes its events up to that form, so sending the one in here has to stop here.
 function Classes({ most, had, close, choose }: { most: number; had: string[]; close: () => void; choose: (ids: string[]) => void }) {
   const box = useRef<HTMLDialogElement>(null), [got, set] = useState<Awaited<ReturnType<typeof postedLectures>>>(), [ticked, tick] = useState<string[]>([]), [find, look] = useState("");
-  useEffect(() => { box.current!.showModal(); getReady().catch(() => {}); postedLectures().then(set, () => set("failed")); }, []);
+  useEffect(() => { openBox(box.current); getReady().catch(() => {}); postedLectures().then(set, () => set("failed")); }, []);
   const list = Array.isArray(got) ? got : [], has = list.filter((c) => c.files.length), none = list.filter((c) => !c.files.length), count = has.reduce((n, c) => n + c.files.length, 0), seek = find.trim().toLowerCase();
   const found = has.map((c) => ({ ...c, all: c.files.length, files: c.name.toLowerCase().includes(seek) ? c.files : c.files.filter((f) => `${f.title} ${f.post}`.toLowerCase().includes(seek)) })).filter((c) => c.files.length);
   const free = (c: { files: { id: string; title: string }[] }) => c.files.filter((f) => !had.includes(nameOf(f.title))).map((f) => f.id);

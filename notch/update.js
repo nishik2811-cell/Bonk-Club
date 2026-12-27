@@ -9,7 +9,7 @@ const run = require("node:util").promisify(execFile);
 const FILES = { win32: "Bonk-Club.exe", darwin: "Bonk-Club.dmg", linux: "Bonk-Club.deb" };
 
 // api: what GitHub says about the version. exe: this app. dir: a folder of its own to work in. show: how far it is, 0 to 100.
-module.exports = async ({ api, exe, dir, pid = process.pid, show = () => {} }) => {
+const update = async ({ api, exe, dir, pid = process.pid, show = () => {} }) => {
   const one = process.platform === "linux" && process.env.APPIMAGE, name = one ? "Bonk-Club.AppImage" : FILES[process.platform]; // the all-Linux app is one file
   const about = await (await get(api, 15e3)).json(), asset = about.assets?.find((a) => a.name === name);
   const sum = /^sha256:([0-9a-f]{64})$/.exec(asset?.digest ?? "")?.[1];
@@ -51,3 +51,4 @@ async function swapMac(file, app, disk, pid) {
   fs.rmSync(old, { recursive: true, force: true });
   after(pid, "/usr/bin/open", app);
 }
+module.exports = Object.assign(update, { after });
