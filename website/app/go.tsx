@@ -3,9 +3,9 @@ import Image, { getImageProps } from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GUIDE, NEWS, PLACES } from "./art";
+import { ADMIN, GUIDE, NEWS, PLACES } from "./art";
 
-const painting = (href: unknown) => { const p = [...Object.values(PLACES), GUIDE, NEWS].find((p) => p.href === href)!; return { src: p.src, alt: "", fill: true, sizes: "60vw", style: { objectPosition: p.top } }; }; // the same size as in hero.tsx, so it's only fetched once
+const painting = (href: unknown) => { const p = [...Object.values(PLACES), GUIDE, NEWS, ADMIN].find((p) => p.href === href)!; return { src: p.src, alt: "", fill: true, sizes: "60vw", style: { objectPosition: p.top } }; }; // the same size as in hero.tsx, so it's only fetched once
 
 // A link in the menu. Its page is fetched whole once the mouse rests on it, so it's usually there by the click. If it isn't, its painting shows at once.
 // Only then: every page asked for wakes the server up, and going along the menu to the last one used to ask for all ten.

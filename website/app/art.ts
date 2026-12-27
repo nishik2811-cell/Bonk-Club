@@ -1,3 +1,4 @@
+import admin from "./art/admin.jpg";
 import calendar from "./art/calendar.jpg";
 import cat from "./art/cat.jpg";
 import cloud from "./art/cloud.jpg";
@@ -28,4 +29,5 @@ export const PLACES = {
 };
 export const GUIDE = { name: "Guide", href: "/guide", src: cloud, top: "50% 20%", words: "ASK AWAY" };
 export const NEWS = { name: "Notifications", href: "/news", src: friends, top: "50% 60%", words: "YOU'VE GOT MAIL" };
+export const ADMIN = { name: "Admin", href: "/admin", src: admin, top: "50% 45%", words: "I CAN SEE EVERYTHING FROM HERE" }; // Landscape with Stars. Not in PLACES, so only the admin gets it in the menu
 export type Place = keyof typeof PLACES;
