@@ -39,7 +39,7 @@ export function Stories({ rings, now }: { rings: Ring[]; now: number }) {
       {rings.length > 0 && <ul className="stories">{rings.map((r, i) => <li key={r.id}><button type="button" className="plain" onClick={() => open(i)}><Face name={r.name} picture={r.picture} ring={r.fresh ? "fresh" : "seen"} /><span>{r.mine ? "You" : r.name}</span><span className="sr">{r.fresh ? ", new story" : ", story"}</span></button></li>)}</ul>}
       <dialog ref={box} className="story on-art" onClose={() => at && close()} onKeyDown={(e) => { if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft") back(); }}>
         {ring && story && <>
-          <Image className="art" src={cloud} alt="" fill sizes="(max-width: 520px) 100vw, 460px" placeholder="blur" />
+          <Image className="art" src={cloud} alt="" fill sizes="(max-width: 520px) 60vw, 460px" placeholder="blur" />
           <button type="button" className="turn left" aria-label="Back" onClick={back} /><button type="button" className="turn right" aria-label="Next" onClick={next} />
           <div className="ticks" aria-hidden="true">{ring.stories.map((s, i) => <i key={s.id} className={i < at.story ? "past" : i === at.story ? "now" : ""}><b key={story.id} style={{ animationDuration: `${SHOW}ms` }} /></i>)}</div>
           <div className="who"><Face name={ring.name} picture={ring.picture} /><Link href={ring.mine ? "/profile" : `/u/${ring.username}`} onClick={() => go(null)}>{ring.mine ? "You" : ring.name}</Link><small>{ago(story.at, now)}</small><button type="button" className="plain" onClick={close}>Close</button></div>

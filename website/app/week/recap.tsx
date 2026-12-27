@@ -42,7 +42,7 @@ export function RecapStory({ recap: r, card, dates, start, shared }: { recap: Re
         {sent ? <small className="quiet" role="status">On your story</small> : <button type="button" className="small" disabled={busy} onClick={put}>{sent === false ? "Didn't work. Try again" : "Add to story"}</button>}</div>
       <dialog ref={box} className="story on-art" onClose={() => go(-1)} onKeyDown={(e) => { if (e.key === "ArrowRight" && at < last) next(); if (e.key === "ArrowLeft") back(); }}>
         {on && <>
-          <Image className="art" src={cloud} alt="" fill sizes="(max-width: 520px) 100vw, 460px" placeholder="blur" />
+          <Image className="art" src={cloud} alt="" fill sizes="(max-width: 520px) 60vw, 460px" placeholder="blur" />
           <button type="button" className="turn left" aria-label="Back" onClick={back} />{at < last && <button type="button" className="turn right" aria-label="Next" onClick={next} />}
           <div className="ticks" aria-hidden="true">{[...slides, null].map((_, i) => <i key={i} className={i < at ? "past" : i === at ? "now" : ""}><b key={at} style={{ animationDuration: at === last ? "0s" : `${SHOW}ms` }} /></i>)}</div>
           <div className="who"><b>Your week</b><small>{dates}</small><button type="button" className="plain" onClick={() => go(-1)}>Close</button></div>

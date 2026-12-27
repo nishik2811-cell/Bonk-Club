@@ -22,12 +22,13 @@ const newLine = (s: number, born: number): Line => ({ s, born, leave: Infinity, 
 
 function draw(canvas: HTMLCanvasElement, still: boolean, run: { current: Run | null }) {
   const ctx = canvas.getContext("2d")!;
-  let lines: Line[] = [], last = -1, before = 0, turned: number | null = null, swept = 0, frame = 0, timer = 0;
+  let lines: Line[] = [], last = -1, before = 0, turned: number | null = null, swept = 0, frame = 0, timer = 0, held = 0;
 
   const paint = () => {
     const now = performance.now(), r0 = run.current && run.current.state !== "ready" ? run.current : null;
     const gone = r0 ? Math.max(0, r0.length - leftOf(r0)) : 0, time = r0 ? gone : Date.now(), sec = Math.floor(time / 1000) % 60, part = (time % 1000) / 1000;
     const dt = Math.min(0.05, (now - before) / 1000);
+    if (now - before > 500) turned = null; // it was resting, so the wheel is simply where it should be by now
     before = now;
 
     if (last < 0) { lines = Array.from({ length: sec + 1 }, (_, s) => newLine(s, now + s * 14)); swept = now + sec * 14; } // sweep in when the page opens
@@ -41,7 +42,7 @@ function draw(canvas: HTMLCanvasElement, still: boolean, run: { current: Run | n
     const place = sec - 1 + (still ? 1 : ease(clamp(part / 0.8))), moved = turned === null || place < turned ? 0 : (place - turned) * 6;
     turned = place;
 
-    const box = canvas.clientWidth, sharp = Math.min(3, devicePixelRatio || 1), px = Math.round(box * sharp);
+    const box = canvas.clientWidth, sharp = Math.min(2, devicePixelRatio || 1), px = Math.round(box * sharp);
     if (canvas.width !== px) canvas.width = canvas.height = px;
     ctx.setTransform((px / SIZE), 0, 0, px / SIZE, px / 2, px / 2);
     ctx.clearRect(-SIZE / 2, -SIZE / 2, SIZE, SIZE);
@@ -89,9 +90,13 @@ function draw(canvas: HTMLCanvasElement, still: boolean, run: { current: Run | n
   };
 
   // 30 times a second is plenty for something this slow, and leaves the rest of the page twice the room.
-  const loop = () => { if (still || performance.now() - before > 30) paint(); if (still) timer = window.setTimeout(loop, 1000 - (Date.now() % 1000) + 5); else frame = requestAnimationFrame(loop); };
-  loop();
-  return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  const loop = () => { const now = performance.now(); if (still || (now - before > 30 && now > held)) paint(); if (still) timer = window.setTimeout(loop, 1000 - (Date.now() % 1000) + 5); else frame = requestAnimationFrame(loop); };
+  // On a phone this is most of the work on the page. So it rests while it's off the screen, and steps aside for a scroll or a tap.
+  const stop = () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  const hold = (e: Event) => { held = performance.now() + (e.type === "scroll" ? 150 : 400); }, how = { capture: true, passive: true };
+  const seen = new IntersectionObserver((all) => { stop(); if (all.at(-1)!.isIntersecting) loop(); });
+  seen.observe(canvas); addEventListener("scroll", hold, how); addEventListener("pointerdown", hold, how);
+  return () => { stop(); seen.disconnect(); removeEventListener("scroll", hold, how); removeEventListener("pointerdown", hold, how); };
 }
 
 // One digit in a window as tall as itself: the old one slides up and out while the new one follows from below.

@@ -17,17 +17,17 @@ const soft = (v: number) => v * v * (3 - 2 * v);
 export function Scroll({ says, children }: { says: Record<Place, string>; children: React.ReactNode }) {
   const router = useRouter(), places = Object.entries(PLACES) as [Place, (typeof PLACES)[Place]][];
   const [middle, setMiddle] = useState(0);
-  const stage = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), opening = useRef(false);
+  const stage = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), opening = useRef(false), wake = useRef(() => {});
 
   useEffect(() => {
     const box = stage.current!, roll = track.current!, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cards = [...box.querySelectorAll<HTMLElement>(".card")], rows = [...box.querySelectorAll<HTMLElement>(".pick li:not(.ruler)")], ruler = box.querySelector<HTMLElement>(".ruler i")!;
     let at = -1, open = 0, last = 0, frame = 0, seen = -1, landed = Infinity;
-    const wait = whenBooted((played) => { landed = played ? performance.now() : -Infinity; });
+    const wait = whenBooted((played) => { landed = played ? performance.now() : -Infinity; wake.current(); });
     const paint = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000), near = (rate: number) => (still ? 1 : 1 - Math.exp(-rate * dt));
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)), near = (rate: number) => (still ? 1 : 1 - Math.exp(-rate * dt));
       last = now;
-      const W = box.clientWidth, H = box.clientHeight, want = roll.scrollTop / (roll.children[0] as HTMLElement).offsetHeight;
+      const W = box.clientWidth, H = box.clientHeight, want = Math.max(0, Math.min(cards.length - 1, roll.scrollTop / (roll.children[0] as HTMLElement).offsetHeight)); // an iPhone lets you pull past both ends
       at = at < 0 ? want : at + (want - at) * near(12); // smooths the steps of a mouse wheel
       open += (Number(opening.current) - open) * near(8);
       const since = now - landed, spread = soft(clamp((since - DROP * (cards.length + 2)) / SPREAD));
@@ -48,15 +48,20 @@ export function Scroll({ says, children }: { says: Record<Place, string>; childr
       ruler.style.transform = `translateY(${-(at % 1) * ROW}px)`; ruler.parentElement!.style.opacity = String((1 - open) * spread);
       box.parentElement!.style.setProperty("--open", String(open));
       if (Math.round(at) !== seen) { seen = Math.round(at); setMiddle(seen); }
-      frame = requestAnimationFrame(paint);
+      // Once everything has arrived it rests, until a scroll, a press or a new size. Going on for nothing makes a phone slow and warm.
+      const moving = Math.abs(want - at) > 0.0005 || Math.abs(Number(opening.current) - open) > 0.001 || (landed < Infinity && spread < 1);
+      frame = moving ? requestAnimationFrame(paint) : 0;
     };
-    frame = requestAnimationFrame(paint);
-    return () => { wait(); cancelAnimationFrame(frame); };
+    wake.current = () => { if (frame) return; last = performance.now(); frame = requestAnimationFrame(paint); };
+    wake.current();
+    const sized = new ResizeObserver(() => wake.current()), rolled = () => wake.current();
+    sized.observe(box); roll.addEventListener("scroll", rolled, { passive: true });
+    return () => { wait(); cancelAnimationFrame(frame); sized.disconnect(); roll.removeEventListener("scroll", rolled); };
   }, []);
 
   const press = (i: number) => {
     if (i !== middle) return track.current?.children[i]?.scrollIntoView({ block: "center", behavior: "smooth" });
-    opening.current = true;
+    opening.current = true; wake.current();
     router.prefetch(places[i][1].href, { kind: "full" }); // while the picture opens
     setTimeout(() => router.push(places[i][1].href), 520); // the page takes over as the picture fills the panel
   };
@@ -65,7 +70,7 @@ export function Scroll({ says, children }: { says: Record<Place, string>; childr
     <div className="home">
       <div className="over">{children}</div>
       <div className="stage" ref={stage}>
-        {places.map(([key, p], i) => <div className="card" key={key} aria-hidden="true"><Image src={p.src} alt="" fill sizes="(max-width: 760px) 100vw, 60vw" placeholder="blur" loading={i < 2 ? "eager" : "lazy"} style={{ objectFit: "cover" }} /></div>)}
+        {places.map(([key, p], i) => <div className="card" key={key} aria-hidden="true"><Image src={p.src} alt="" fill sizes="60vw" placeholder="blur" loading={i < 2 ? "eager" : "lazy"} style={{ objectFit: "cover" }} /></div>)}
         <ul className="pick" aria-hidden="true">
           {places.map(([key, p]) => <li key={key}><b>{p.name}</b><span>{says[key]}</span></li>)}
           <li className="ruler"><i>{Array.from({ length: 13 }, (_, n) => <s key={n} />)}</i></li>
