@@ -281,6 +281,8 @@ alter table todos add column if not exists days int not null default 0; -- the w
 alter table todos add column if not exists until date; -- the last day it can come back on
 alter table plan_days add column if not exists done_on date; -- the day they ticked it off. Study time can also finish it: see now in plan.ts
 alter table plans add column if not exists calendar jsonb; -- what they asked to have on their calendar: "all", or a list of topics. Empty until they've been asked
+alter table plans add column if not exists room jsonb; -- how full their days are, looked up once a day: see Room in plan.ts
+alter table plans add column if not exists stretch boolean; -- the planner chose the time, so a free day can take more than "minutes"
 create table if not exists todo_ticks ( -- the days a repeating one was done, or was taken off
   todo_id bigint not null references todos on delete cascade,
   day date not null,

@@ -1,14 +1,14 @@
 import Link from "@/app/link";
 import { redirect } from "next/navigation";
 import { Hero } from "../hero";
-import { doneCount, Links, PlanToday, shortDay, Topics } from "./parts";
+import { doneCount, Links, NextDays, PlanToday, shortDay, Topics } from "./parts";
 import { ExamPlanForm } from "../calendar/calendar-ui";
 import { Linked } from "./linked";
 import { Accept, Chat, Choose, OtherPlans, PlanForm, RemovePlan, TakeIn, Waiting, Ways, type Start } from "./planner-ui";
 import { aimsOf } from "@/lib/aims";
 import { addDays, dayFor, daysText, minutesText } from "@/lib/days";
 import { query } from "@/lib/db";
-import { activePlans, examDays, MOST_PLANS, MOST_TRIMS, newPlan, pace, plansLeft, topicsOf, ways, type Plan } from "@/lib/plan";
+import { activePlans, asIf, examDays, MOST_PLANS, MOST_TRIMS, newPlan, pace, plansLeft, topicsOf, ways, type Plan } from "@/lib/plan";
 import { aiReady, examsAhead } from "@/lib/planner";
 import { ASK_CALENDAR, chatOf } from "@/lib/plan-chat";
 import { isPaper } from "@/lib/lectures";
@@ -21,7 +21,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
   if (!person) redirect("/sign-in");
   const today = dayFor(person), { aim: aimId, plan: planId } = await searchParams;
   const [going, fresh] = await Promise.all([activePlans(query, person.id, today), newPlan(query, person.id, today)]), plan = [...going, ...(fresh && fresh.state !== "failed" ? [fresh] : [])].find((p) => p.id === planId);
-  const about = (p: Plan) => p.state === "working" ? "Being written now" : p.state === "draft" ? "Ready. Look through it, change it, then start it" : !pace(p, today).fits ? "What's left doesn't fit any more: choose what to do" : `${minutesText(pace(p, today).target)} a day until ${shortDay(p.ends_on!)} · ${Math.round(Math.min(1, p.now / (p.count * p.base)) * 100)}% done`;
+  const about = (p: Plan) => p.state === "working" ? "Being written now" : p.state === "draft" ? "Ready. Look through it, change it, then start it" : !pace(p, today).fits ? "What's left doesn't fit any more: choose what to do" : `${pace(p, today).uneven ? "About " : ""}${minutesText(pace(p, today).each)} a day until ${shortDay(p.ends_on!)} · ${Math.round(Math.min(1, p.now / (p.count * p.base)) * 100)}% done`;
   const back = <p className="back"><Link href="/planner">← All your plans</Link></p>;
   const topics = plan ? await topicsOf(query, plan.id) : [], said = plan ? await chatOf(query, plan.id) : [];
   const exams = await examsAhead(query, person.id, today);
@@ -29,17 +29,18 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
   const others = plan && <OtherPlans plan={plan.id} goal={plan.goal} wait={plan.trimming} all={rest.map((p) => ({ id: p.id, goal: p.goal, about: about(p), can: aiReady() && !p.exams && !plan.exams && !p.trimming }))} />;
   if (plan?.state === "active") {
     const canChange = aiReady() && plan.trims < MOST_TRIMS, added = plan.exams && canChange ? exams.filter((e) => !e.planned && examDays(plan.days, today, e.day).length) : [];
-    const { fits, target } = pace(plan, today), w = ways(plan, today), ticked = doneCount(plan, topics), done = Math.min(1, Math.max(plan.now / (plan.count * plan.base), ticked / plan.count));
+    const { fits, each, most, uneven } = pace(plan, today), w = ways(plan, today), ticked = doneCount(plan, topics), done = Math.min(1, Math.max(plan.now / (plan.count * plan.base), ticked / plan.count));
     return (
       <>
         <Hero on="planner"><p className="tag">Until {shortDay(plan.ends_on!)} · {daysText(plan.days)}</p><h1>{plan.goal}</h1></Hero>
         <section className="page">
           {back}
           <div className="bar" role="progressbar" aria-label="How much of the plan is done" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(done * 100)}><i style={{ width: `${done * 100}%` }} /></div>
-          <p className="quiet">{ticked} of {plan.count} done. Tick a topic when you finish it, or the timer does it for you. Now {minutesText(target)} a day, never more than {minutesText(plan.minutes)}.</p>
+          <p className="quiet">{ticked} of {plan.count} done. Tick a topic when you finish it, or the timer does it for you. Now {uneven && "about "}{minutesText(each)} a day, never more than {minutesText(most)}.</p>
           {plan.trimming ? !said.length && <Waiting>Changing your plan…</Waiting> : added.length ? <TakeIn plan={plan.id} exams={added.map((e) => e.subject).join(" and ")} /> : !fits && <Choose plan={plan.id} exams={plan.exams} most={plan.minutes} minutes={w.minutes} ends_on={w.ends_on} topics={canChange ? (plan.exams ? 1 : w.topics) : 0} over={plan.count - w.kept} />}
           {plan.problem && <p className="problem">{plan.problem}</p>}
           <PlanToday plan={plan} topics={topics} today={today} />
+          <NextDays plan={plan} today={today} />
           {aiReady() && <><h2 className="tag soft">Change something</h2><Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first="How is it going? Tell me what isn't working, and I'll change the days you haven't started." said={plan.calendar ? said : [...said, { mine: false, text: ASK_CALENDAR }]} busy={plan.trimming} hint="I was sick for two days" others={rest} /></>}
           {others}
           <div className="leave"><RemovePlan id={plan.id} goal={plan.goal} /></div>
@@ -53,16 +54,17 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
     );
   }
   if (plan?.state === "working") return <><Hero on="planner"><h1>Writing your plan</h1></Hero><section className="page">{back}<Waiting>{plan.exams ? "Looking up your subjects and sharing the days out between them." : `Looking up “${plan.goal}” and putting the days in order.`} It can take a few minutes, and you can leave this page.</Waiting></section></>;
-  const days = plan?.state === "draft" ? Math.min(plan.count, examDays(plan.days, today, plan.due.length ? addDays(plan.due.at(-1)!.by, 1) : addDays(today, plan.span)).length) : 0;
-  if (plan?.state === "draft") return (
+  const how = plan?.state === "draft" ? pace(asIf(plan, today), today) : undefined, days = plan?.state === "draft" ? Math.min(plan.count, examDays(plan.days, today, plan.due.length ? addDays(plan.due.at(-1)!.by, 1) : addDays(today, plan.span)).length) : 0;
+  if (plan?.state === "draft" && how) return (
     <>
       <Hero on="planner"><p className="tag">Your plan is ready</p><h1>{plan.goal}</h1></Hero>
       <section className="page">
         {back}
-        <p>{days === 1 ? "1 day" : `${days} days`} of {minutesText(plan.daily)}{plan.count > days && ` in ${Math.round(plan.daily / plan.base)} sittings`}, starting today. That leaves room up to {minutesText(plan.minutes)} a day for catching up if you miss one.</p>
+        <p>{days === 1 ? "1 day" : `${days} days`} of {how.uneven && "about "}{minutesText(plan.daily)}{plan.count > days && ` in ${how.uneven ? "short" : Math.round(plan.daily / plan.base)} sittings`}, starting today. That leaves room up to {minutesText(how.most)} a day for catching up if you miss one.</p>
         {plan.note && <p className="quiet"><Linked text={plan.note} plans={rest} /></p>}
         {plan.lectures.length > 0 && <><h2 className="tag soft">Your lectures</h2><ul className="chosen">{plan.lectures.map((l) => <li key={`${l.exam} ${l.name}`}><span>{l.name}</span><small>{exams.flatMap((e) => (e.id === l.exam ? `${e.subject}, ` : []))}{isPaper(l) && "Question paper, "}{l.pages} {l.pages === 1 ? "page" : "pages"}{l.hours && `, ${l.hard === 3 ? "hard" : l.hard === 1 ? "easy" : "medium"}, about ${minutesText(Math.round(l.hours * 60))}`}{!l.text && ". Only pictures, so what's in it couldn't be read"}</small></li>)}</ul></>}
         {aiReady() && <Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first={`Does this look right? Tell me what to change: longer or shorter, other days, less time, or something you already know. ${plan.lectures.length ? "Add another lecture with +." : "There are no lectures in this plan. Add yours with + and I'll write it again from them."}`} said={said} busy={plan.trimming} hint="Make it 6 weeks" others={rest} />}
+        <NextDays plan={plan} today={today} />
         {others}
         <Accept wait={plan.trimming} />
         <h2 className="tag soft">Day by day</h2>

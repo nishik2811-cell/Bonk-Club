@@ -465,6 +465,7 @@ legend { padding: 0; margin-bottom: 8px; font: 500 12px/1.4 var(--mono), monospa
 
 /* The planner. */
 .page > p + form { margin-top: 24px; } .page > form + form:not(.linked) { margin-top: 36px; }
+.loads { list-style: none; margin: 0; padding: 0; } .loads li { display: grid; grid-template-columns: 96px 1fr 92px; align-items: center; gap: 14px; padding: 9px 0; } .loads b { text-align: right; font-variant-numeric: tabular-nums; } .loads small { display: block; margin-top: 5px; }
 .topics { list-style: none; padding: 0; } .topics li { display: grid; grid-template-columns: 104px 1fr; align-items: baseline; gap: 12px; padding: 4px 0; }
 .topics summary { font-weight: 600; overflow-wrap: anywhere; } .topics p { margin: 0 0 10px; } .topics .done summary { color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1px; } .topics .today > .tag { color: var(--ink); font-weight: 700; } .topics .nofit > .tag { color: var(--alert); }
 .links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; overflow-wrap: anywhere; }

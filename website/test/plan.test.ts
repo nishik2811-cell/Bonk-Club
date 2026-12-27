@@ -120,3 +120,28 @@ test("two plans keep their own time, and removing one leaves the other alone", a
   assert.equal((await g.dayItems(q, u, D(2))).length, 2);
   await p.stopPlan(q, u, D(2), first.id); assert.deepEqual((await p.activePlans(q, u, D(3))).map((x) => x.id), [second.id]); assert.deepEqual((await g.dayItems(q, u, D(3))).map((i) => i.title), ["Guitar"]);
 });
+const CLASSES = (from: number, to: number, days = [1]) => JSON.stringify(days.map((day) => ({ day, from, to, name: "X", kind: "lecture", teacher: "", room: "" })));
+const table = (u: string, classes: string) => q("insert into timetables (user_id, classes) values ($1, $2::text::jsonb) on conflict (user_id) do update set classes = excluded.classes", [u, classes]);
+test("a free day gets more and a full one less, it all still adds up, and never goes over their limit", async () => {
+  const u = await start(); await table(u, CLASSES(540, 900)); // Tuesdays: six hours of classes
+  assert.equal(await target(u, 0), 105); let now = await plan(u, 0), x = p.pace(now, D(0));
+  assert.deepEqual(x.loads.slice(0, 7), [105, x.loads[1], 105, 105, 105, 105, 105]); assert.ok(x.loads[1] < 50 && x.fits && x.uneven);
+  assert.ok(x.loads.reduce((n, m) => n + m, 0) >= x.left - 5); assert.equal(p.paceText(now, D(0)), "", "that's neither ahead nor behind");
+  for (let k = 0; k < 4; k++) { const t = (await target(u, k))!; await study(u, k, t); } await target(u, 4); assert.equal(p.paceText(await plan(u, 4), D(4)), "", "nor after a light day");
+  const v = await start(); await table(v, CLASSES(480, 1080, [0, 1, 2, 3, 4])); await target(v, 0); x = p.pace(await plan(v, 0), D(0)); assert.deepEqual([x.loads[5], Math.max(...x.loads)], [120, 120], "two hours is the most they said"); assert.ok(x.loads[0] < 95 && x.loads.reduce((n, m) => n + m, 0) >= x.left - 5);
+  await q("update plans set stretch = true where user_id = $1", [v]); x = p.pace(await plan(v, 0), D(0)); assert.ok(x.loads[5] > 180 && x.loads[0] < 60, "the planner chose the time, so a free day can take more");
+  now = await plan(v, 4); await target(v, 6); assert.match(p.paceText(await plan(v, 6), D(6)), /behind, so the days left are a little longer|^$/);
+});
+test("what they add today counts from tomorrow: to-dos, exams, other goals and plans all take room", async () => {
+  const u = await start(); assert.equal(await target(u, 0), 95);
+  await q("insert into todos (user_id, title, day) select $1, 'Job ' || i, $2::date from generate_series(1, 6) i", [u, D(0)]); await q("insert into todos (user_id, title, day, days) values ($1, 'Laundry', $2::date, 4)", [u, D(0)]);
+  await q("insert into goals (user_id, title, days, target_minutes, starts_on) values ($1, 'Gym', 2, 90, $2::date)", [u, D(0)]); await q("insert into exams (user_id, subject, day) values ($1, 'Maths', $2::date)", [u, D(3)]);
+  assert.equal(await target(u, 0), 95, "today can't be made easier");
+  const line = (await plan(u, 0)).goal_id, r = await p.roomOf(q, u, D(0), D(0), line); assert.deepEqual([r.week, r.dates[D(0)], r.dates[D(3)]], [[0, 90, 30, 0, 0, 0, 0], 180, 180]);
+  assert.ok((await p.roomOf(q, u, D(0))).dates[D(1)] === 95, "for another plan, this one takes its usual time"); assert.equal((await p.roomOf(q, u, D(0))).dates[D(14)], undefined, "until it ends");
+  await target(u, 1); const { loads } = p.pace(await plan(u, 1), D(1)); assert.ok(loads[0] < loads[3] && loads[2] < loads[0], "Gym on Tuesday, the exam on Thursday");
+});
+test("classes at the same time count once, breaks don't, and a short plan is the same every day", async () => {
+  const u = await start(50, 14); await table(u, JSON.stringify([...JSON.parse(CLASSES(540, 660)), ...JSON.parse(CLASSES(600, 720)), { day: 1, from: 720, to: 780, name: "Lunch", kind: "break" }]));
+  assert.deepEqual((await p.roomOf(q, u, D(0))).classes, [0, 180, 0, 0, 0, 0, 0]); await target(u, 0); assert.equal(p.pace(await plan(u, 0), D(0)).uneven, false);
+});

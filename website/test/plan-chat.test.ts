@@ -7,7 +7,7 @@ import * as p from "../lib/plan.ts";
 import * as ai from "../lib/planner.ts";
 import * as chat from "../lib/plan-chat.ts";
 
-let q: Query, n = 0, asks: string[] = [], searched: string[] = [], reply: object | string, advice: object, weights: object = {};
+let q: Query, n = 0, asks: string[] = [], searched: string[] = [], reply: object | string, advice: object, weights: object = {}, overlap = "";
 const real = globalThis.fetch, says = console.error, D = (k: number) => addDays("2026-12-21", k); // a Monday
 before(async () => { q = await localDb(); });
 beforeEach(() => {
@@ -17,7 +17,7 @@ beforeEach(() => {
     if (String(url).endsWith("/search")) { searched.push(body.query); return Response.json({ results: [{ title: "Syllabus", url: "https://uni.example/s", content: "Waves" }] }); }
     const ask = body.messages[1].content; asks.push(ask);
     const talk = body.messages[0].content.includes('"say"'), subjects = [...ask.matchAll(/Subject (\d+):.*?exactly (\d+) days/g)], some = (k: number, subject?: number) => Array.from({ length: k }, (_, i) => ({ subject, topic: `New ${Number(/number (\d+) to/.exec(ask)?.[1] ?? 1) + i}`, task: "Read", sources: [1] }));
-    const a = body.messages[0].content.includes('"hard"') ? weights : body.messages[0].content.includes('"total_hours"') ? advice : talk ? reply : { note: "Changed.", days: subjects.length ? subjects.flatMap(([, s, k]) => some(+k, +s)) : some(Number(/exactly (\d+) days/.exec(ask)![1])) };
+    const a = body.messages[0].content.includes('"hard"') ? weights : body.messages[0].content.includes('"total_hours"') ? advice : talk ? reply : { note: "Changed.", overlap, days: subjects.length ? subjects.flatMap(([, s, k]) => some(+k, +s)) : some(Number(/exactly (\d+) days/.exec(ask)![1])) };
     return Response.json({ choices: [{ message: { content: typeof a === "string" ? a : JSON.stringify(a) } }] });
   }) as any;
 });
@@ -122,6 +122,16 @@ test("a lecture stays with the exam it was added to, whatever the planner thinks
   asks = []; const r = (await ai.askForPlan(q, u, d, D(0))) as { id: string }; await ai.draftPlan(q, r.id, d, D(0), await ai.examsAhead(q, u, D(0)));
   assert.match(asks.join("\n"), /Lecture 1, for exam 2: Unit 1/); const now = (await p.newPlan(q, u, D(0)))!; assert.deepEqual(now.lectures.map((x) => x.exam), [ids[1], ids[0]]);
   const by = (await p.topicsOf(q, r.id)).map((t) => t.exam); assert.deepEqual([by.filter((x) => x === "Maths").length, by.filter((x) => x === "Physics").length], [3, 9]);
+});
+test("a new plan gives free days more topics, and says so when a goal covers the same thing", async () => {
+  const u = await person(); await q("insert into goals (user_id, title, days, target_minutes, starts_on) values ($1, 'Physics numericals', 127, 30, $2::date)", [u, D(0)]);
+  await q("insert into timetables (user_id, classes) values ($1, $2::text::jsonb)", [u, JSON.stringify([0, 1, 2, 3, 4].map((day) => ({ day, from: 540, to: 960, name: "DBMS", kind: "lecture", teacher: "", room: "" })))]);
+  const make = async (goal: string, says: string) => { overlap = says; advice = { total_hours: 40, minutes: 95, why: "Plenty." }; const d = { goal, level: "", span: 14, days: 127, minutes: 0 }, r = (await ai.askForPlan(q, u, d, D(0))) as { id: string }; asks = []; await ai.draftPlan(q, r.id, d, D(0)); overlap = ""; const now = (await p.newPlan(q, u, D(0)))!; return { now, said: (await chat.chatOf(q, now.id)).map((c) => c.text) }; };
+  const { now, said } = await make("Physics finals", "Both cover mechanics. It's in “Physics numericals” too. Keep it in both?");
+  assert.match(asks.at(-1)!, /Their goals[^]*Goal: Physics numericals/); assert.match(asks.at(-1)!, /more entries on the days they're free/); assert.ok(said.some((t) => t.includes("Keep it in both?")));
+  const on = p.place(p.asIf(now, D(0)), D(0)).map((x) => x.day), n = (k: number) => on.filter((d) => d === D(k)).length; assert.ok(n(5) > n(2) && n(2) >= 1, `Saturday ${n(5)}, Wednesday ${n(2)}`); assert.equal(on.filter((d) => !d).length, 0);
+  await tell(u, D(0), "why is Saturday longer?", { say: "It's free." }); assert.match(asks.at(-1)!, /Time on each day: Mon 2026-12-21 \d+ min, /);
+  assert.deepEqual((await make("Physics finals", "“Chemistry” covers it too. Keep both?")).said.filter((t) => /Chemistry/.test(t)), [], "not about something they don't have");
 });
 test("with no time given, it says how long to study each day and plans with that", async () => {
   const u = await person(), d = { goal: "Physics finals", level: "", span: 14, days: 127, minutes: 0 }, r = (await ai.askForPlan(q, u, d, D(0))) as { id: string }; advice = { minutes: 148, why: "It's about 35 hours." };

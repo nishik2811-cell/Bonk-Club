@@ -1,7 +1,7 @@
 import Link from "@/app/link";
 import { named } from "@/lib/named";
-import { minutesText, shortDay } from "@/lib/days";
-import { pace, paceText, place, timed as byTimer, type Placed, type Plan, type Source, type Topic } from "@/lib/plan";
+import { minutesText, shortDay, weekday } from "@/lib/days";
+import { asIf, pace, paceText, place, timed as byTimer, type Placed, type Plan, type Source, type Topic } from "@/lib/plan";
 import { Mark } from "../day-list";
 import { DropTopic, Tick } from "./planner-ui";
 
@@ -15,14 +15,27 @@ const timed = (plan: Plan, t: Topic, i: number) => plan.state === "active" && !t
 export const doneCount = (plan: Plan, topics: Topic[]) => topics.filter((t, i) => t.done || timed(plan, t, i)).length;
 
 export function Topics({ plan, topics, today }: { plan: Plan; topics: Topic[]; today: string }) {
-  const at = plan.state === "active" ? place(plan, today) : [];
+  const going = plan.state === "active", at = place(asIf(plan, today), today);
   return <ol className="topics">{topics.map((t, i) => (
-    <li key={`${i} ${t.topic}`} className={[at[i]?.state !== "done" && at[i]?.state, at.length > 0 && "ticking", (t.done || timed(plan, t, i)) && "done"].filter(Boolean).join(" ")}>
-      {at.length > 0 && <Tick plan={plan.id} n={i + 1} name={named(t)} done={Boolean(t.done)} timed={timed(plan, t, i)} />}
-      <span className="tag soft">{t.done ? "Done" : at[i] ? SAYS[at[i].state] || shortDay(at[i].day!) : `Day ${Math.floor(i / Math.max(1, Math.round(plan.daily / plan.base))) + 1}`}</span>
+    <li key={`${i} ${t.topic}`} className={[at[i]?.state !== "done" && at[i]?.state, going && "ticking", (t.done || timed(plan, t, i)) && "done"].filter(Boolean).join(" ")}>
+      {going && <Tick plan={plan.id} n={i + 1} name={named(t)} done={Boolean(t.done)} timed={timed(plan, t, i)} />}
+      <span className="tag soft">{t.done ? "Done" : SAYS[at[i].state] || shortDay(at[i].day!)}</span>
       <details><summary>{named(t)}</summary><p>{t.task}</p><Links sources={t.sources} /></details>
-      {at.length > 0 && !timed(plan, t, i) && plan.count > 1 && <DropTopic plan={plan.id} n={i + 1} name={named(t)} />}
+      {going && !timed(plan, t, i) && plan.count > 1 && <DropTopic plan={plan.id} n={i + 1} name={named(t)} />}
     </li>))}</ol>;
+}
+// The next week, when some days get more than others, and why.
+export function NextDays({ plan, today }: { plan: Plan; today: string }) {
+  const { days, loads, uneven, done } = pace(asIf(plan, today), today), room = plan.room;
+  if (!uneven || done || !room) return null;
+  const why = (d: string) => { const classes = room.classes[weekday(d)], other = room.week[weekday(d)] - classes + (room.dates[d] ?? 0); return [classes && `${minutesText(classes)} of classes`, other && `${minutesText(other)} of other things`].filter(Boolean).join(", ") || "Free"; };
+  return (
+    <>
+      <h2 className="tag soft">Your next days</h2>
+      <ol className="loads">{days.slice(0, 7).map((d, i) => <li key={d}><span>{d === today ? "Today" : shortDay(d)}</span><div><div className="bar" aria-hidden="true"><i style={{ width: `${(loads[i] / Math.max(...loads)) * 100}%` }} /></div><small>{why(d)}</small></div><b>{minutesText(loads[i])}</b></li>)}</ol>
+      <p className="quiet">Freer days get more. It looks at your timetable, to-dos, exams, goals and other plans every morning, so what you add today counts from tomorrow.</p>
+    </>
+  );
 }
 // Today if the plan has something today, or else the next day it does.
 const nearest = (plan: Plan, today: string) => { const at = place(plan, today); return at.some((x) => x.day === today) ? today : at.find((x) => x.day)?.day; };

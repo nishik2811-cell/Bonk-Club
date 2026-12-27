@@ -20,8 +20,11 @@ export type Plan = {
   exams: boolean; due: { n: number; by: string }[]; // written around exams: how many topics have to be done by the day before each
   lectures: Lecture[];
   calendar: OnCalendar | null; // null: not asked yet
+  room: Room | null; stretch: boolean; // how full their days are, and whether a free day can go over "minutes"
   count: number; before: number; now: number; // topics; minutes studied for it up to yesterday, and up to now
 };
+// Minutes that are taken: on each weekday, and on top of that on some dates. "classes" is the part of the week that's classes.
+export type Room = { on: string; week: number[]; classes: number[]; dates: Record<string, number> };
 export type PlanInput = { goal: string; level: string; span: number; days: number; minutes: number; exams?: boolean; lectures?: Lecture[] };
 export const MOST_SPAN = 366, EXAM_WEEKS = 12, MOST_TRIMS = 5, MOST_PLANS = 5;
 // What one person can use of the site's shared AI and search keys in 30 days. Whoever runs the site gets more.
@@ -48,14 +51,57 @@ export function cleanPlan(d: { goal: string; level: string; span: number; days: 
   return { goal, level: plain(d.level, 200), span: d.span, days, minutes: d.minutes };
 }
 export const perWeek = (mask: number) => [0, 1, 2, 3, 4, 5, 6].filter((n) => mask & (1 << n)).length;
+// How a day's time is shared out: a free day gets more, a full one less. Someone has about 10 hours to use in a day, whatever is on
+// it comes off that, and even the fullest day keeps a little. ponytail: a to-do is half an hour and an exam three; ask how long if that's too rough.
+const USABLE = 600, LEAST = 120, EVEN = 45, TODO = 30, EXAM = 180; // plans of up to EVEN minutes a day fit anywhere, so they stay the same every day
+export const freeOn = (room: Room | null | undefined, days: string[], daily: number) => days.map((d) => (!room || daily <= EVEN ? USABLE : Math.max(LEAST, USABLE - room.week[weekday(d)] - (room.dates[d] ?? 0))));
+const differ = (free: number[], by = 1) => free.length > 0 && Math.max(...free) > Math.min(...free) * by;
+export const lopsided = (room: Room | null, days: string[]) => differ(freeOn(room, days, EVEN + 1), 1.5); // enough to give the free days more topics
+const capOf = (p: { minutes: number; stretch?: boolean }) => (p.stretch ? Math.max(p.minutes, Math.min(480, Math.ceil((p.minutes * 1.75) / 5) * 5)) : p.minutes);
+// Minutes for each free minute, so that they add up to "total" with no day over "cap". What's over goes to the other days.
+function rate(total: number, free: number[], cap: number) {
+  for (let open = free, left = total; ; ) {
+    const k = left / open.reduce((n, x) => n + x, 0), rest = open.filter((x) => k * x <= cap);
+    if (rest.length === open.length || !rest.length) return k;
+    left -= cap * (open.length - rest.length); open = rest;
+  }
+}
+// What takes up their days. Classroom's homework isn't in it: that's only ever used to show what's due.
+export async function roomOf(q: Query, me: string, today: string, from = today, but: string | null = null): Promise<Room> {
+  const [[t], goals, again, dates] = await Promise.all([
+    q<{ classes: { day: number; from: number; to: number; kind: string }[] }>("select classes from timetables where user_id = $1", [me]),
+    // Another plan's time changes from day to day, so it counts with its usual time.
+    q<{ days: number; minutes: number; ends_on: string | null }>(`select distinct on (coalesce(g.line, g.id)) g.days, coalesce(p.daily_minutes, p.base_minutes, g.target_minutes) as minutes, g.ends_on::text from goals g left join plans p on p.goal_id = coalesce(g.line, g.id) and p.state = 'active'
+      where g.user_id = $1 and (g.ends_on is null or g.ends_on > $2::date) and g.target_minutes is not null and coalesce(g.line, g.id) is distinct from $3::bigint order by coalesce(g.line, g.id), g.starts_on desc`, [me, today, but]),
+    q<{ days: number }>("select days from todos where user_id = $1 and days > 0 and (until is null or until >= $2::date)", [me, today]),
+    q<{ day: string; minutes: number }>(`select day::text, sum(m)::int as minutes from (select day, ${TODO} as m from todos where user_id = $1 and days = 0 union all select day, ${EXAM} from exams where user_id = $1) x where day between $2::date and $3::date group by day`, [me, from, addDays(today, MOST_SPAN)])]);
+  const room: Room = { on: today, week: Array(7).fill(0), classes: Array(7).fill(0), dates: Object.fromEntries(dates.map((d) => [d.day, d.minutes])) };
+  const ends = Array(7).fill(0); // classes at the same time count once
+  for (const c of [...(t?.classes ?? [])].filter((c) => c.kind !== "break").sort((a, b) => a.from - b.from)) { room.classes[c.day] += Math.max(0, c.to - Math.max(c.from, ends[c.day])); ends[c.day] = Math.max(ends[c.day], c.to); }
+  for (const g of goals) if (g.ends_on) for (let d = from; d <= g.ends_on; d = addDays(d, 1)) { if (isDay(g.days, d)) room.dates[d] = (room.dates[d] ?? 0) + g.minutes; }
+  room.week = room.classes.map((m, i) => m + [...goals.filter((g) => !g.ends_on), ...again.map((a) => ({ ...a, minutes: TODO }))].reduce((n, g) => n + (g.days & (1 << i) ? g.minutes : 0), 0));
+  return room;
+}
 export const baseFor = (most: number) => Math.max(5, Math.floor((most * 0.8) / 5) * 5); // the rest is room for catching up
-// How long each topic is, and how much a normal day asks for. Usually a day is one topic. With 3 days or less, or a week of long days, it's cut into sittings of about 45 minutes.
-export function sizes(most: number, near: number, studyDays: number) {
-  const day = baseFor(most), some = near > 7 || (near > 3 && day <= 120) ? 1 : Math.max(1, Math.min(Math.round(day / 50), Math.floor(60 / Math.max(1, studyDays)))), base = Math.max(5, Math.floor(day / some / 5) * 5);
+// How long each topic is, and how much a normal day asks for. Usually a day is one topic. With 3 days or less, or a week of long days, it's cut into sittings of about 45 minutes. So it is when some days are much freer, or a full day would get none.
+export function sizes(most: number, near: number, studyDays: number, lopsided = false) {
+  const day = baseFor(most), some = !lopsided && (near > 7 || (near > 3 && day <= 120)) ? 1 : Math.max(1, Math.min(Math.round(day / 50), Math.floor(60 / Math.max(1, studyDays)))), base = Math.max(5, Math.floor(day / some / 5) * 5);
   return { base, daily: base * some };
 }
 // Each day as many times as it has topics. Less than one a day leaves days out evenly.
-export const sittings = (days: string[], each: number) => days.flatMap((d, i) => Array<string>(Math.floor((i + 1) * each + 1e-6) - Math.floor(i * each + 1e-6)).fill(d));
+export function sittings(days: string[], each: number[]) { let sum = 0; return days.flatMap((d, i) => { const was = Math.floor(sum + 1e-6); sum += each[i]; return Array<string>(Math.floor(sum + 1e-6) - was).fill(d); }); }
+type Spread = Pick<Plan, "days" | "base" | "daily" | "minutes"> & Partial<Pick<Plan, "room" | "stretch" | "starts_on" | "ends_on">>;
+// The time each of these days is meant to have. "daily" is what they have on average over the whole plan.
+function meant(p: Spread, on: string[]) {
+  const free = freeOn(p.room, on, p.daily), all = p.starts_on && p.ends_on ? freeOn(p.room, studyDays(p.days, p.starts_on, p.ends_on), p.daily) : free, usual = all.reduce((n, x) => n + x, 0) / all.length;
+  return free.map((x) => (p.daily * x) / usual);
+}
+// Each day as many times as it has topics.
+export function spread(p: Spread, on: string[]) {
+  const free = freeOn(p.room, on, p.daily), sum = meant(p, on).reduce((n, x) => n + x, 0) / p.base, k = rate(sum * p.base, free, capOf(p));
+  const whole = differ(free) ? Math.floor(sum + 0.2) / sum : 1; // nearly a whole topic is one: there's room for that much
+  return sittings(on, free.map((x) => (Math.min(capOf(p), k * x) / p.base) * whole));
+}
 export const spanText = (n: number) => (n % 7 ? `${n} ${n === 1 ? "day" : "days"}` : `${n / 7} ${n === 7 ? "week" : "weeks"}`);
 
 const isDay = (mask: number, day: string) => (mask & (1 << weekday(day))) > 0;
@@ -65,17 +111,22 @@ function studyDays(mask: number, from: string, to: string) {
   return all;
 }
 
-type Pace = Pick<Plan, "count" | "base" | "daily" | "before" | "days" | "minutes" | "ends_on"> & { due?: Plan["due"] };
+type Pace = Spread & Pick<Plan, "count" | "before" | "ends_on"> & { due?: Plan["due"] };
+const five = (m: number) => Math.max(5, Math.ceil(m / 5 - 1e-9) * 5);
 // Only looks at the days before today, so nothing done today can make today shorter, and filling in yesterday late still counts.
 export function pace(p: Pace, today: string) {
   const left = Math.max(0, p.count * p.base - p.before), days = p.ends_on ? studyDays(p.days, today, p.ends_on) : [];
   // Each exam is its own finish line, and the one that asks for the most a day decides.
   const lines = [{ left, room: days.length }, ...(p.due ?? []).filter((x) => x.by >= today).map((x) => ({ left: Math.max(0, x.n * p.base - p.before), room: days.filter((d) => d <= x.by).length }))].filter((x) => x.left > SLACK);
-  const done = left <= SLACK, need = Math.max(0, ...lines.map((x) => (x.room ? Math.max(5, Math.ceil((x.left - SLACK) / x.room / 5) * 5) : Infinity)));
-  return { left, days, need, done, target: Math.min(need, p.minutes), fits: lines.every((x) => x.left <= x.room * p.minutes + SLACK), behind: Math.max(left - days.length * p.daily, ...lines.map((x) => x.left - x.room * p.daily)) };
+  const done = left <= SLACK, need = Math.max(0, ...lines.map((x) => (x.room ? five((x.left - SLACK) / x.room) : Infinity)));
+  const free = freeOn(p.room, days, p.daily), uneven = differ(free), most = uneven ? capOf(p) : p.minutes, usual = meant(p, days), sum = (n: number) => usual.slice(0, n).reduce((a, x) => a + x, 0);
+  const k = days.length ? Math.max(0, ...lines.map((x) => (x.room ? rate(Math.min(x.left - SLACK, x.room * p.minutes), free.slice(0, x.room), most) : rate(days.length * p.minutes, free, most)))) : 0;
+  const loads = done ? days.map(() => 0) : free.map((x) => Math.min(most, five(k * x))), target = loads[0] ?? Math.min(need, p.minutes); // minutes for each day left, and for today or the next one
+  return { left, days, need, done, loads, target, uneven, most, each: uneven && !done ? five(loads.reduce((n, x) => n + x, 0) / loads.length) : target, fits: lines.every((x) => x.left <= x.room * p.minutes + SLACK), behind: Math.max(left - sum(days.length), ...lines.map((x) => x.left - sum(x.room))) };
 }
 export function paceText(p: Pace, today: string) {
-  const { target, behind, fits, done, days } = pace(p, today);
+  const { target, behind, fits, done, days, uneven } = pace(p, today);
+  if (uneven) return done || !fits || Math.abs(behind) < 20 ? "" : `You're ${minutesText(Math.round(Math.abs(behind) / 5) * 5)} ${behind > 0 ? "behind, so the days left are a little longer." : "ahead, so the days left are a little shorter."}`;
   if (done || !fits || !days.length || target === p.daily || Math.abs(behind) <= SLACK) return "";
   return behind > 0 ? `You're ${minutesText(behind)} behind, so each day is now ${minutesText(target)} instead of ${minutesText(p.daily)}.`
     : `You're ${minutesText(-behind)} ahead, so each day is now only ${minutesText(target)}.`;
@@ -90,12 +141,16 @@ export function ways(p: Pace, today: string) {
     kept, topics: Math.floor((p.before + room - kept * p.base) / p.base) };
 }
 // Which day each topic falls on, going at today's pace.
+// A plan that hasn't started, as if it started today.
+export const asIf = (p: Plan, today: string): Plan => (p.ends_on ? p : { ...p, ends_on: p.due.length ? p.due.at(-1)!.by : addDays(today, p.span - 1) });
 export type Placed = { i: number; state: "done" | "today" | "later" | "nofit"; day: string | null };
 export function place(p: Pace & Pick<Plan, "now">, today: string): Placed[] {
-  const { days, target } = pace(p, today), on = days[0] === today;
+  const { days, target, loads, uneven } = pace(p, today), on = days[0] === today;
+  // With days of different lengths a topic goes on the one that has most of it.
+  const at = (from: number) => { let sum = 0; const m = from - p.before + (uneven ? p.base / 2 : SLACK), i = loads.findIndex((x) => m < (sum += x)); return i < 0 ? null : days[i]; };
   return Array.from({ length: p.count }, (_, i) => {
     const from = i * p.base, to = from + p.base, shared = Math.min(to, p.before + target) - Math.max(from, p.before);
-    const day = target ? days[Math.max(0, Math.floor((from - p.before + SLACK) / target))] ?? null : null;
+    const day = target ? at(from) : null;
     if (on && shared >= Math.min(p.base, 10)) return { i, state: "today", day: today };
     if (to <= p.now + SLACK) return { i, state: "done", day: to > p.before + SLACK ? day : null }; // done early today: it stays on its day until tomorrow, so it can be unticked
     return { i, state: day ? "later" : "nofit", day: day === today && on ? days[1] ?? null : day };
@@ -122,7 +177,7 @@ export async function dropTopic(q: Query, me: string, today: string, plan: strin
 }
 export const nowOn = (p: Pick<Plan, "now" | "base" | "count">) => Math.min(p.count - 1, Math.floor((p.now + SLACK) / p.base));
 
-const SELECT = `select p.id::text, p.goal, p.level, coalesce(p.span, p.weeks * 7) as span, p.days, p.minutes, p.base_minutes as base, coalesce(p.daily_minutes, p.base_minutes) as daily, p.note, p.sources, p.lectures, p.calendar, p.goal_id::text, p.starts_on::text, p.ends_on::text, p.trims, p.exams,
+const SELECT = `select p.id::text, p.goal, p.level, coalesce(p.span, p.weeks * 7) as span, p.days, p.minutes, p.base_minutes as base, coalesce(p.daily_minutes, p.base_minutes) as daily, p.note, p.sources, p.lectures, p.calendar, p.goal_id::text, p.starts_on::text, p.ends_on::text, p.trims, p.exams, p.room, coalesce(p.stretch, p.note like 'I''d give this about%', false) as stretch, -- older plans have it in their note
     (select coalesce(json_agg(json_build_object('n', x.n, 'by', x.by) order by x.by), '[]') from (select max(d.n) as n, (e.day - 1)::text as by from plan_days d join exams e on e.id = d.exam_id where d.plan_id = p.id group by e.day) x) as due,
     case when p.state = 'working' and p.created_at < now() - interval '6 minutes' then 'failed' else p.state end as state,
     case when p.state = 'working' and p.created_at < now() - interval '6 minutes' then 'It took too long. Try again.' else p.problem end as problem,
@@ -156,7 +211,7 @@ async function reorder(q: Query, me: string, today: string, p: Plan) {
   const kept = reached(p), all = await q<Topic & { exam_id: string | null; day: string | null }>("select d.topic, d.task, d.sources, d.exam_id::text, e.day::text from plan_days d left join exams e on e.id = d.exam_id where d.plan_id = $1 order by d.n", [p.id]);
   const rest = all.slice(kept).filter((t) => t.day && t.day > today), exams = [...new Map(rest.map((t) => [t.exam_id!, { id: t.exam_id!, day: t.day! }])).values()].sort((a, b) => (a.day < b.day ? -1 : 1));
   const left = new Map(exams.map((e) => [e.id, rest.filter((t) => t.exam_id === e.id)])), last = exams.at(-1)?.day;
-  const order = last ? arrange(exams.map((e) => ({ ...e, share: left.get(e.id)!.length, most: left.get(e.id)!.length })), sittings(examDays(p.days, today, last), Math.max(1, p.daily / p.base))) : [];
+  const order = last ? arrange(exams.map((e) => ({ ...e, share: left.get(e.id)!.length, most: left.get(e.id)!.length })), spread({ ...p, daily: Math.max(p.base, p.daily), ends_on: addDays(last, -1) }, examDays(p.days, today, last))) : [];
   // More topics than days: the extra ones go in once every earlier exam is over, so they only squeeze their own, and the pace makes room.
   for (const e of exams) order.splice(1 + Math.max(-1, ...exams.filter((x) => x.day < e.day).map((x) => order.lastIndexOf(x.id))), 0, ...(Array(left.get(e.id)!.length - order.filter((id) => id === e.id).length).fill(e.id) as string[]));
   const days = order.map((id, i) => { const { topic, task, sources } = left.get(id)!.shift()!; return { n: kept + i + 1, topic, task, sources, exam_id: id }; });
@@ -174,6 +229,8 @@ export const saveDays = (q: Query, plan: string, kept: number, days: Day[], ends
 // Brings each plan's goal in line with where they are. It works from totals, so running it again changes nothing.
 export async function settle(q: Query, me: string, today: string) { for (const p of await activePlans(q, me, today)) await settleOne(q, me, today, p); }
 async function settleOne(q: Query, me: string, today: string, p: Plan): Promise<void> {
+  // Looked up once a day, so what they add today can't make today easier.
+  if (p.room?.on !== today) { p.room = await roomOf(q, me, today, p.starts_on!, p.goal_id); await q("update plans set room = $2::text::jsonb where id = $1", [p.id, JSON.stringify(p.room)]); }
   // An exam that's over takes the topics nobody got to with it. That puts the rest in order and comes back here.
   if (p.exams && p.ends_on! >= today && p.due.some((x) => x.by < today && x.n > reached(p))) return reorder(q, me, today, p);
   const { target, done } = pace(p, today);

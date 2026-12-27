@@ -31,6 +31,8 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
     ["How do I plan for my exams?", "Pick *My exams*, then add each exam's date and how hard you find it.", "Under each exam, add its own lectures if you have them.", "Press *Plan my exams*. Harder ones get more days.", "Read it through, then press *Use this plan*. Nothing starts until you do."],
     ["Can I plan something that isn't an exam?", "Yes: the gym, a video, a book. Pick *Something else*, say what you want and how long you have, and press *Research and write my plan*."],
     ["Can it use my lectures?", "Yes. Under *Your lectures*, or under each exam, add PDFs or PowerPoints, or press *Pick from Classroom*. Long and hard ones get more time."],
+    ["Why do some days get more time?", "Free days get more, and days with classes, to-dos, exams, goals or other plans get less. Keep your *Timetable* and *To do* up to date and it follows from the next day."],
+    ["What if a goal and a plan cover the same thing?", "The planner says so in the new plan's chat and asks what you want: keep it in both, only revise it here, or leave it out."],
     ["How do I change a plan?", "Open the plan and tell it in the chat, like “I was sick for two days” or “make it 6 weeks”. It only changes days you haven't started."],
     ["What if I miss a day?", "The plan fixes itself. The time you missed is shared over the days left, and if it doesn't fit any more, it asks you what to do."],
   ] },

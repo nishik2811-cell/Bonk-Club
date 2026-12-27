@@ -45,8 +45,8 @@ test("an exam plan follows the dates, says what's hard, and starts out on pace",
   const u = await person(); await exam(u, "Maths", 5, 3, "integration"); await exam(u, "Physics", 9, 1);
   const x = await plan(u), t = await topics(u);
   assert.match(asked[0], /Maths, exam on 2026-12-26, finds it hard, especially integration/); assert.ok(searched.every((s) => s.startsWith("BSc ")));
-  assert.deepEqual([x.count, x.ends_on, x.exams, p.pace(x, T).target, p.pace(x, T).fits], [9, D(8), true, 95, true]);
-  assert.equal(p.paceText(x, T), "");
+  assert.deepEqual([x.count, x.ends_on, x.exams, p.pace(x, T).target, p.pace(x, T).fits], [9, D(8), true, 100, true]);
+  assert.deepEqual(p.pace(x, T).loads, [100, 100, 100, 100, 100, 70, 100, 100, 100], "the day of the Maths exam is a fuller one"); assert.equal(p.paceText(x, T), "");
   assert.deepEqual(t.filter((s) => s.startsWith("Maths")), ["Maths 1", "Maths 2", "Maths 3", "Maths 4", "Maths 5"]); assert.ok(t.lastIndexOf("Maths 5") < 5);
   assert.deepEqual((await c.examsOf(q, u, T)).map((e) => [e.at, e.planned]), [["10:00", true], ["10:00", true]]);
   assert.ok(!(await c.entriesOf(q, u, "UTC", T, T, D(30))).some((e) => e.kind === "plan"), "a plan stays off it until they ask"); await q("update plans set calendar = '\"all\"' where user_id = $1", [u]);
@@ -58,7 +58,7 @@ test("falling behind asks for more before the next exam, not just before the las
   assert.ok(p.pace(x, D(1)).target >= 120); assert.equal(p.pace(x, D(1)).fits, false, "380 minutes don't fit in 3 days of 120");
   assert.equal(p.ways(x, D(1)).ends_on, null, "an exam can't be put off");
   assert.equal(await ai.startTrim(q, u, D(1)), true); await ai.trimPlan(q, u, D(1));
-  const y = await now(u, D(1)); assert.deepEqual([y.count, y.trimming, p.pace(y, D(1)).fits, p.pace(y, D(1)).target], [13, false, true, 95]);
+  const y = await now(u, D(1)); assert.deepEqual([y.count, y.trimming, p.pace(y, D(1)).fits, p.pace(y, D(1)).target], [13, false, true, 100]);
 });
 test("moving an exam moves its topics, and once it's over they go", async () => {
   const u = await person(); await exam(u, "Maths", 4); await exam(u, "Physics", 8); await plan(u);
