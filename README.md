@@ -20,20 +20,24 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 
 ### Focus and today
 
-<img src="docs/today.webp" width="840" alt="The Today page: a running timer on the left, and today's goals with a 9-day streak on the right">
+<img src="docs/today.webp" width="840" alt="The Today page: a running timer with an hour focused today on the left, and today's goals with a 9-day streak on the right">
 
-- **Focus on anything:** rounds with breaks, for studying, the gym or editing a video. The minutes go towards the goal you pick.
+- **Focus on anything:** rounds with breaks, for studying, the gym or editing a video. Count the minutes towards a goal, or no goal at all.
+- **Your total for today** sits under the timer. Forgot to start it? Type in what you did and for how long.
 - **Focus together:** ask friends along, or join one who's already going. Everyone's round ends at the same moment.
-- **Goals:** daily ones with streaks, and long-term ones with steps or hours.
+- **Goals:** daily ones with streaks, and long-term ones with steps or hours. Your day ends at 4am, or whenever you choose.
+- **The bell** shows what's new: friend requests, hits, assignments, exams coming up and badges.
 
 ### An AI planner that reads your lectures
 
 <img src="docs/planner.webp" width="840" alt="A plan being discussed in a chat. It says one lecture was left out because it's already in another plan, with a link to that plan">
 
-- **Say what you want to do and by when.** It looks things up and splits the work over your days.
-- **Add your lectures** as PDFs or PowerPoints, from your computer, Google Drive or Google Classroom. Long and hard ones get more time, and question papers come after the lectures they test.
+- **Say what you want to do and by when.** It looks things up and splits the work over your days. Free days get more, and days with classes, to-dos or other plans get less.
+- **Planning for exams?** Add each one's date, how hard you find it, and its own lectures.
+- **Add your lectures** as PDFs, Word files or PowerPoints, from your computer, Google Drive or Google Classroom. Long and hard ones get more time, and question papers come after the lectures they test.
+- **Click a topic to open its lecture,** if it came from Drive or Classroom.
 - **Change it by chatting:** "I was sick for two days", or "make it 6 weeks".
-- **It knows your other plans.** It doesn't plan the same lecture twice, and it can merge two plans into one.
+- **It knows your goals and other plans.** It doesn't plan the same lecture twice, asks what to do when a topic is already somewhere else, and can merge two plans into one.
 - **Miss a day** and the work is shared over the days left.
 
 ### To do, calendar and timetable
@@ -49,7 +53,13 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 </tr>
 </table>
 
-The calendar holds exams, deadlines and things that repeat. Connect Google Classroom to see work you haven't handed in.
+The calendar holds exams, deadlines and things that repeat.
+
+### Assignments from Google Classroom
+
+<img src="docs/assignments.webp" width="840" alt="Assignments sorted into upcoming, left to do with no due date, and missed">
+
+Connect Classroom and your assignments show up on Today and To do, sorted into upcoming, left to do and missed. Click one to open it in Classroom. Ones your teacher only posted as a file are there too.
 
 ### Friends, groups and bonks
 
@@ -89,7 +99,7 @@ The calendar holds exams, deadlines and things that repeat. Connect Google Class
 <img src="docs/desk-cat.webp" width="820" alt="Desk Cat in spring, in the rain, in autumn, and with a wave that moves to the music">
 </div>
 
-A cat, your timer and the song you're playing, in a small bar at the edge of your screen. It shares one timer with the site, so you can start on one and pause on the other. Pick a season, or a wave that moves with your music. It hides when you're in a full-screen app.
+A cat, your timer and the song you're playing, in a small bar at the edge of your screen. It shares one timer with the site, so you can start on one and pause on the other. Open it to see how long you've focused today. Pick a season, or a wave that moves with your music. It hides when you're in a full-screen app, and has a button to update itself.
 
 | Your computer | Download |
 | --- | --- |
@@ -99,6 +109,10 @@ A cat, your timer and the song you're playing, in a small bar at the edge of you
 | Other Linux | [Bonk-Club.AppImage](https://github.com/nishik2811-cell/bonk-club-app/releases/latest/download/Bonk-Club.AppImage) |
 
 Your computer will warn you the first time, because the app isn't registered with Microsoft or Apple. The [Desk Cat page](https://bonk-club.vercel.app/notch) shows how to open it.
+
+## Need help?
+
+**Guide**, at the end of the site's menu, answers how to do things on every page. For anything else, write to [bongcat97@gmail.com](mailto:bongcat97@gmail.com).
 
 ## Run it yourself
 
@@ -169,7 +183,7 @@ npm run typecheck
 ## Privacy
 
 - Your to-dos, exams, timetable, lectures and planner chats are only ever shown to you.
-- Google Classroom is read-only. None of it goes to the AI, except lectures you pick yourself.
+- Google Classroom is read-only. None of it goes to the AI, except files you pick yourself.
 - The AI features use NVIDIA, and Tavily for web searches. NVIDIA gets what a plan needs: your goal, exams, other plans, the names and times of your goals and to-dos, how long your classes are, the words in lectures you add, and what you type in the chat. If you use the timetable reader, it gets that photo, your batch and your classes too.
 - You can delete your account, and everything in it, from the You page.
 
