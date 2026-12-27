@@ -9,7 +9,7 @@ import type { Sees } from "./sees.ts";
 import { MAIL } from "./site.ts";
 
 export type Source = { title: string; url: string };
-export type Topic = { topic: string; task: string; sources: Source[]; exam?: string | null; done?: boolean };
+export type Topic = { topic: string; task: string; sources: Source[]; exam?: string | null; exam_id?: string | null; done?: boolean };
 // Only what they ask for goes on the calendar. By a topic's name, since its number and day can move. "as": how they want it written.
 export type OnCalendar = "all" | { topic: string; as: string }[];
 export const onCalendar = (p: Pick<Plan, "calendar">, topic: string) => p.calendar === "all" || Boolean(p.calendar?.some((c) => c.topic === topic));
@@ -189,7 +189,7 @@ const SELECT = `select p.id::text, p.goal, p.level, coalesce(p.span, p.weeks * 7
 export const activePlans = (q: Query, me: string, today: string) => q<Plan>(`${SELECT} where p.user_id = $1 and p.state = 'active' order by p.ends_on, p.id`, [me, today]);
 export const activePlan = async (q: Query, me: string, today: string, id?: string): Promise<Plan | undefined> => (await activePlans(q, me, today)).find((p) => !id || p.id === id);
 export const newPlan = async (q: Query, me: string, today: string): Promise<Plan | undefined> => (await q<Plan>(`${SELECT} where p.user_id = $1 and p.state in ('working', 'draft', 'failed')`, [me, today]))[0];
-export const topicsOf = (q: Query, plan: string) => q<Topic>("select d.topic, d.task, d.sources, e.subject as exam, d.done_on is not null as done from plan_days d left join exams e on e.id = d.exam_id where d.plan_id = $1 order by d.n", [plan]);
+export const topicsOf = (q: Query, plan: string) => q<Topic>("select d.topic, d.task, d.sources, e.subject as exam, d.exam_id::text, d.done_on is not null as done from plan_days d left join exams e on e.id = d.exam_id where d.plan_id = $1 order by d.n", [plan]);
 
 // Which exam to study for on each day. It fills the days from the last one back: only an exam that's still to come can have a
 // day, and the one furthest behind its share gets it. So the day before an exam is that subject's, and hard ones get more.
@@ -219,7 +219,7 @@ async function reorder(q: Query, me: string, today: string, p: Plan) {
   const now = await activePlan(q, me, today, p.id);
   if (now) await settleOne(q, me, today, now);
 }
-type Day = Omit<Topic, "exam"> & { n: number; exam_id?: string | null };
+type Day = Omit<Topic, "exam"> & { n: number };
 // Replaces everything after the first "kept" topics. One that keeps its name keeps its tick.
 export const saveDays = (q: Query, plan: string, kept: number, days: Day[], ends_on: string | null) => q(
   `with p as (update plans set ends_on = coalesce($4::date, ends_on) where id = $1), gone as (delete from plan_days where plan_id = $1 and n > $3::int + json_array_length($2::text::json))

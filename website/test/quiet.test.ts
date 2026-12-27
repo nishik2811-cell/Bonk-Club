@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { here, isHere, quiet, saveQuiet, stir } from "../lib/quiet.ts";
+import { here, isHere, quiet, saveQuiet, stir, toTheHour } from "../lib/quiet.ts";
 
 process.env.VERCEL = "1"; // here that means the stand-in cache Vercel's own package keeps in memory
 test("a quiet answer is kept until something happens to that person", async () => {
@@ -18,4 +18,7 @@ test("a round that starts while the notch is asking isn't missed", async () => {
 test("the notch hears when that person has the site open, and only theirs", async () => {
   await here("7");
   assert.deepEqual([await isHere("7"), await isHere("8"), await isHere(undefined)], [true, false, false]);
+});
+test("today's total is kept only until the hour turns on their own clock, when their day may end", () => {
+  const at = new Date("2026-12-27T22:10:20Z"); assert.deepEqual(["UTC", "Asia/Kolkata", "Asia/Kathmandu"].map((z) => toTheHour(z, at)), [2980, 1180, 280]);
 });

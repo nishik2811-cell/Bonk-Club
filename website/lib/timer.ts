@@ -136,6 +136,8 @@ export async function renameRound(q: Query, userId: string, day: string, id: str
   return !!to && (await q(`update sessions s set subject = $4, goal_id = case when $5::text is null then s.goal_id when $5 = '' then null else (select g.id from goals g where g.id::text = $5 and g.user_id = $1) end from sessions o where o.id = $3 and o.user_id = $1 and o.day = $2::date and s.user_id = $1 and s.day = o.day
     and (s.id = o.id or (o.subject ~ '${NEW}' and s.subject = o.subject)) and (coalesce($5, '') = '' or exists (select 1 from goals g where g.id::text = $5 and g.user_id = $1)) returning 1`, [userId, day, id, to, goal ?? null])).length > 0;
 }
+// Everything timed or typed in for a day, in minutes: what today's sessions add up to, the one going now included.
+export const focusedOn = async (q: Query, userId: string, day: string) => (await q<{ minutes: number }>("select (coalesce(sum(seconds), 0) / 60)::int as minutes from timed where user_id = $1 and day = $2::date", [userId, day]))[0].minutes;
 export const todaysRounds = (q: Query, userId: string, day: string) => q<{ id: string; line: string | null; title: string; subject: string; study: boolean; minutes: number; at: string }>(
   `select s.id::text, coalesce(g.line, g.id)::text as line, coalesce(g.title, 'Focus session') as title, coalesce(s.subject, '') as subject, g.target_minutes is not null as study, coalesce(to_char(s.started_at at time zone u.time_zone, 'HH24:MI'), 'by hand') as at,
      coalesce(s.added_minutes, greatest(0, least(s.planned_minutes * 60, extract(epoch from coalesce(s.ended_at, s.paused_at, now()) - s.started_at) - s.paused_seconds)) / 60)::int as minutes

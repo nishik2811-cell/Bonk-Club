@@ -1,5 +1,5 @@
 // Lecture files someone adds to a plan. They're read in the browser: only the name, the length and words from their pages are sent.
-export type Lecture = { name: string; pages: number; words: number; text: string; hours?: number; hard?: 1 | 2 | 3; exam?: string | null; about?: string; at?: number; place?: number; paper?: boolean }; // hours, hard and about: the planner's guess. at: when it was uploaded. place: where they said it goes. paper: questions to solve
+export type Lecture = { name: string; pages: number; words: number; text: string; hours?: number; hard?: 1 | 2 | 3; exam?: string | null; about?: string; at?: number; place?: number; paper?: boolean; file?: string }; // hours, hard and about: the planner's guess. at: when it was uploaded. place: where they said it goes. paper: questions to solve. file: which one it is at Google, to open it again
 export const MOST_LECTURES = 40, MOST_FILE = 100e6;
 const OUTLINE = 12000, MOST_PAGES = 400, FOR_ALL = 60000; // letters: from one lecture, and from all of them in one question to the AI
 const tidy = (s: unknown, most: number) => (typeof s === "string" ? s : "").normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, most).trim();
@@ -145,7 +145,7 @@ export async function readLecture(file: File): Promise<Lecture | string> {
 export function cleanLectures(sent: string): Lecture[] {
   let all: unknown; try { all = JSON.parse(sent || "[]"); } catch { return []; }
   const whole = (n: unknown, most: number) => (Number.isInteger(n) ? Math.max(0, Math.min(most, n as number)) : 0);
-  return (Array.isArray(all) ? all : []).slice(0, MOST_LECTURES).flatMap((l) => { const name = tidy(l?.name, 80), pages = whole(l?.pages, 5000); return name && pages ? [{ name, pages, words: whole(l.words, 2e6), text: tidy(l.text, OUTLINE), ...(whole(l.at, 4e12) ? { at: l.at } : {}) }] : []; });
+  return (Array.isArray(all) ? all : []).slice(0, MOST_LECTURES).flatMap((l) => { const name = tidy(l?.name, 80), pages = whole(l?.pages, 5000); return name && pages ? [{ name, pages, words: whole(l.words, 2e6), text: tidy(l.text, OUTLINE), ...(whole(l.at, 4e12) ? { at: l.at } : {}), ...(typeof l.file === "string" && /^[\w-]{1,100}$/.test(l.file) ? { file: l.file } : {}) }] : []; });
 }
 // Without the planner's guess: a few minutes a page, more when there's a lot on it.
 export const roughHours = (l: Lecture) => Math.max(0.25, Math.min(12, Math.round((Math.max(l.pages * 2, l.words / 60) / 60) * 4) / 4));
@@ -165,6 +165,9 @@ export function whereIs(all: Lecture[], topics: { topic: string; task: string; e
   const words = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, names = all.map((l) => words(l.name)), said = topics.map((t) => words(`${t.topic} ${t.task}`));
   return names.map((name, i) => { const short = /^.*?\d\S* /.exec(name)?.[0], keys = short && names.filter((n) => n.startsWith(short)).length === 1 ? [name, short] : [name]; return said.flatMap((s, n) => (keys.some((k) => s.includes(k)) && !(all[i].exam && topics[n].exam_id && all[i].exam !== topics[n].exam_id) ? [n] : [])); });
 }
+export const fileLink = (l: Lecture) => `https://drive.google.com/open?id=${l.file}`;
+// The files each topic is about, of those that are at Google.
+export const filesOn = (all: Lecture[], topics: Parameters<typeof whereIs>[1]): Lecture[][] => { const at = whereIs(all, topics); return topics.map((_, n) => all.filter((l, i) => l.file && at[i].includes(n))); };
 // How long to study each day to get through them, with a quarter on top for practice and revision. More than 8 hours a day helps nobody.
 export function lectureDay(all: Lecture[], studyDays: number) {
   const hours = all.reduce((n, l) => n + (l.hours ?? roughHours(l)), 0), day = (hours * 60 * 1.25) / Math.max(1, studyDays), least = Math.max(20, Math.min(480, Math.ceil(day / 5) * 5));
@@ -189,7 +192,7 @@ A question paper or an assignment is for solving. Its topic says so, like "Solve
 Every topic says what it's about, like "BCNF and 3NF", never just a file and page numbers. Every task names the file, written exactly as it is in the quotes, its pages, and what on them to learn or work through. Say what to look at harder where it's difficult. If an entry has more than fits its time, cover what matters most in it. The note is for them, and they only see days: never write "entry" in it, or in a topic or a task.\n`;
 }
 // The lectures that aren't where that list puts them, give or take an entry.
-export const missed = (given: Lecture[], topics: { topic: string; task: string; exam_id?: string }[], base: number, exams?: Exams) => grouped(given, base, topics.length, exams).flatMap((g, i) => {
+export const missed = (given: Lecture[], topics: { topic: string; task: string; exam_id?: string | null }[], base: number, exams?: Exams) => grouped(given, base, topics.length, exams).flatMap((g, i) => {
   const where = whereIs(g.all, exams ? topics.filter((t) => t.exam_id === exams[i].id) : topics);
   return g.at.length ? g.all.filter((_, k) => !where[k].some((n) => n + 2 >= g.at[k][0] && n <= g.at[k][1])) : [];
 });

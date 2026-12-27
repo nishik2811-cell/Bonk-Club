@@ -118,3 +118,10 @@ test("assignments posted as files are listed until they're done, and the ones wi
   await c.hideAll(q, u, false); assert.deepEqual(await names(), []); due = on(28); await c.sync(q, u); assert.deepEqual(await names(), ["Lab 2"]); // it got a date, so it's back
   due = { dueDate: { year: 2020, month: 1, day: 5 } }; await c.sync(q, u); assert.deepEqual(await names(), ["Lab 2"]); await c.hideAll(q, u, true); await c.sync(q, u); assert.deepEqual(await names(), []); // years late still counts, until it's hidden
 });
+test("lectures already in a plan learn which file they are, by a name only one file has", async () => {
+  const file = (id: string, title: string) => ({ driveFile: { driveFile: { id, title } } }), u = await person(), v = await person(), given = `${scope} https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly`;
+  for (const who of [u, v]) await q("insert into plans (user_id, goal, level, weeks, days, minutes, base_minutes, state, lectures) values ($1, 'dbw', '', 1, 127, 60, 60, 'active', $2::text::jsonb)", [who, JSON.stringify([{ name: "L27 FD", pages: 3 }, { name: "Unit 1", pages: 3 }, { name: "L30", pages: 3, file: "mine" }, { name: "Notes", pages: 1 }])]);
+  reply = (url) => url.pathname === "/token" ? Response.json({ access_token: "a", refresh_token: "r", scope: given }) : url.pathname.endsWith("/1/courseWorkMaterials") ? Response.json({ courseWorkMaterial: [{ id: "m", materials: [file("x1", "L27 FD.pptx"), file("x2", "Unit 1.pdf"), file("x3", "Unit 1.docx"), file("x4", "L30.pdf"), file("x5", "Unit 1.ppt")] }, { id: "n", materials: [file("x1", "L27 FD.pptx")] }] }) : url.pathname.endsWith("/courseWorkMaterials") ? Response.json({}) : google()(url);
+  await c.connect(q, u, "code"); const of = async (who: string) => (await q<{ lectures: any[] }>("select lectures from plans where user_id = $1", [who]))[0].lectures.map((l) => [l.name, l.file]);
+  assert.deepEqual(await of(u), [["L27 FD", "x1"], ["Unit 1", undefined], ["L30", "mine"], ["Notes", undefined]]); assert.ok((await of(v)).every((l, i) => i === 2 || !l[1]));
+});

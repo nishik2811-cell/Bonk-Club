@@ -47,11 +47,11 @@ export async function allowed(ids: string[], access: string): Promise<string[]> 
   return ids.filter((_, i) => ok[i]);
 }
 // Opens Google's list and brings back what was picked, one at a time. Says which those were. "only" shows just those files: Google still wants them clicked there.
-export async function fromDrive(keys: NonNullable<DriveKeys>, start: (count: number) => void, each: (file: File | string) => Promise<void>, only: string[], listing: (on: boolean) => void): Promise<string[]> {
+export async function fromDrive(keys: NonNullable<DriveKeys>, start: (count: number) => void, each: (file: File | string, id: string) => Promise<void>, only: string[], listing: (on: boolean) => void): Promise<string[]> {
   const access = key!.value, had = await allowed(only, access), rest = only.filter((id) => !had.includes(id));
   let docs: { id: string; resourceKey?: string }[] = had.map((id) => ({ id }));
   if (rest.length || !only.length) { await getReady(); listing(true); docs = [...docs, ...(await pick(keys, access, rest.length ? rest : undefined).finally(() => listing(false)))]; }
   start(docs.length);
-  for (const d of docs) await each(await openFile(d, access));
+  for (const d of docs) await each(await openFile(d, access), d.id);
   return docs.map((d) => d.id);
 }

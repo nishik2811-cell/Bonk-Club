@@ -26,7 +26,7 @@ test("a goal becomes a draft with real sources", async () => {
   answer = () => "Sure!\n```json\n" + JSON.stringify(days(7, [1, 9, "2", 1])) + "\n```";
   const u = await person(), plan = (await make(u)) as p.Plan, topics = await p.topicsOf(q, plan.id);
   assert.deepEqual([plan.state, plan.count, plan.base, plan.note], ["draft", 7, 95, "It fits."]);
-  assert.deepEqual([topics[0], plan.sources], [{ topic: "T1", task: "Read", sources: [{ title: "Syllabus", url: "https://uni.example/s" }], exam: null, done: false }, [{ title: "Syllabus", url: "https://uni.example/s" }]]);
+  assert.deepEqual([topics[0], plan.sources], [{ topic: "T1", task: "Read", sources: [{ title: "Syllabus", url: "https://uni.example/s" }], exam: null, exam_id: null, done: false }, [{ title: "Syllabus", url: "https://uni.example/s" }]]);
   assert.equal(calls.filter((c) => c.url.endsWith("/search")).length, 3);
   assert.equal(await p.usePlan(q, u, D(0), "friends"), true);
   assert.equal((await make(u) as p.Plan).goal, want.goal, "another one next to it"); await p.dropDraft(q, u);

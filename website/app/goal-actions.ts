@@ -5,6 +5,7 @@ import { dayFor } from "@/lib/days";
 import { query } from "@/lib/db";
 import { removePerson as removeFor } from "@/lib/auth";
 import * as goals from "@/lib/goals";
+import { stir } from "@/lib/quiet";
 import { cleanSees } from "@/lib/sees";
 import { me } from "@/lib/session";
 
@@ -39,6 +40,7 @@ export async function removeGoal(f: FormData) {
 export async function removeGoalNow(f: FormData) {
   const { person, today } = await start();
   await goals.removeGoal(query, person.id, today, idOf(text(f, "id")), true);
+  await stir(person.id);
   fresh();
 }
 export async function keepGoal(f: FormData) {
@@ -57,12 +59,14 @@ export async function addMinutes(_: GoalState, f: FormData): Promise<GoalState> 
   const minutes = Number(text(f, "minutes"));
   if (!Number.isInteger(minutes) || minutes < 1) return { error: "Type how many minutes." };
   if (!(await goals.addMinutes(query, person.id, today, text(f, "day"), idOf(text(f, "id")), minutes))) return { error: "That's more than fits in one day, or the day is closed now." };
+  await stir(person.id);
   fresh();
   return { saved: Date.now() };
 }
 export async function undoMinutes(f: FormData) {
   const { person, today } = await start();
   await goals.undoMinutes(query, person.id, today, text(f, "day"), idOf(text(f, "id")));
+  await stir(person.id);
   fresh();
 }
 export async function removePerson(f: FormData) {

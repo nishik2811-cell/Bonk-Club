@@ -4,7 +4,7 @@ import type { Trouble } from "./named.ts";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { Query } from "./db.ts";
 import { place } from "./google.ts";
-import { isAssignment } from "./lectures.ts";
+import { isAssignment, nameOf } from "./lectures.ts";
 import { siteUrl } from "./site.ts";
 
 export type Homework = { id: string; course: string; title: string; link: string | null; due: number | null; posted: number | null };
@@ -104,8 +104,8 @@ export async function sync(q: Query, me: string) {
       const done = new Set(mine.filter((s) => HANDED_IN.includes(s.state)).map((s) => s.courseWorkId));
       const given = new Set<string>(work.flatMap(filesOf).map((f) => f.id)), row = (p: any, id: string, title: string, due: number | null) => ({ course_id: String(c.id), id, course: words(c.name, 80), title: title || "Untitled", link: linkTo(p), due_at: due && new Date(due).toISOString(), posted_at: dayOf(p) ? new Date(dayOf(p)).toISOString() : null });
       const open = work.flatMap((w) => (done.has(w.id) ? [] : [row(w, String(w.id), words(w.title, 160), dueAt(w))])); // however late: it leaves when it's handed in or hidden
-      const posted = lists.flatMap((l) => (l.status === "fulfilled" ? l.value : [])).flatMap((p) => asWork(p, given).map((x) => row(p, x.id, x.title, null)));
-      return { rows: [...open, ...posted], half: lists.some((l) => l.status === "rejected") };
+      const posts = lists.flatMap((l) => (l.status === "fulfilled" ? l.value : [])), posted = posts.flatMap((p) => asWork(p, given).map((x) => row(p, x.id, x.title, null)));
+      return { rows: [...open, ...posted], files: [...work, ...posts].flatMap(filesOf), half: lists.some((l) => l.status === "rejected") };
     }));
     const failed = courses.filter((_, i) => got[i].status === "rejected").map((c) => String(c.id)); // these keep what was there
     if (failed.length) console.error(`[classroom] ${failed.length} of ${courses.length} classes couldn't be read`);
@@ -113,6 +113,7 @@ export async function sync(q: Query, me: string) {
     await q("delete from homework where user_id = $1 and course_id <> all($2::text[]) and not (course_id = any($4::text[]) and id like '${POST}%') and (course_id, id) not in (select r.course_id, r.id from json_to_recordset($3::text::json) as r(course_id text, id text))", [me, failed, JSON.stringify(rows), half]);
     await q(`insert into homework (user_id, course_id, id, course, title, link, due_at, posted_at) select c.user_id, r.* from classroom c, json_to_recordset($2::text::json) as r(course_id text, id text, course text, title text, link text, due_at timestamptz, posted_at timestamptz) where c.user_id = $1
       on conflict (user_id, course_id, id) do update set course = excluded.course, title = excluded.title, link = excluded.link, due_at = excluded.due_at, posted_at = excluded.posted_at, hidden = homework.hidden and homework.due_at is not distinct from excluded.due_at`, [me, JSON.stringify(rows)]);
+    await knowFiles(q, me, got.flatMap((g) => (g.status === "fulfilled" ? g.value.files : [])));
     await q("update classroom set problem = null where user_id = $1 and problem is not null", [me]);
   } catch (e) {
     if (e instanceof Expired) await q("update classroom set expired = true where user_id = $1", [me]);
@@ -120,6 +121,14 @@ export async function sync(q: Query, me: string) {
   }
 }
 
+// Lectures already in a plan learn which of these files they are, so their topics can open them: ones from their device, or from before the site kept that.
+// Only by a name that no other file has.
+async function knowFiles(q: Query, me: string, files: any[]) {
+  const ids = new Map<string, string | null>(); for (const f of files) { const name = nameOf(String(f.title ?? "")); ids.set(name, (ids.get(name) ?? f.id) === f.id && ids.get(name) !== null ? String(f.id) : null); }
+  await q(`with f as (select * from json_to_recordset($2::text::json) as r(name text, id text))
+    update plans p set lectures = (select jsonb_agg(case when l ? 'file' or f.id is null then l else l || jsonb_build_object('file', f.id) end order by n) from jsonb_array_elements(p.lectures) with ordinality x(l, n) left join f on f.name = l->>'name')
+    where p.user_id = $1 and exists (select 1 from jsonb_array_elements(p.lectures) l join f on f.name = l->>'name' where not l ? 'file')`, [me, JSON.stringify([...ids].flatMap(([name, id]) => (id ? [{ name, id }] : [])))]);
+}
 // ---- the files teachers posted or attached to an assignment, class by class, newest first. Read when someone asks to see them, and not kept.
 export type PostedFile = { id: string; title: string; post: string; at: number };
 export type PostedClass = { id: string; name: string; files: PostedFile[]; other: string[]; failed: boolean };

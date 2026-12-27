@@ -40,7 +40,7 @@ module.exports = async (address, show, struck) => {
       if (mine !== turn) return; // a later press has already asked
       if (r.status === 401) { await keep(null); return show({ linked: false }); } // disconnected on the site
       if (!r.ok) throw new Error("site: " + r.status);
-      last = { linked: true, timer: d.timer, focus: d.focus, before: d.before, near: d.near, ahead: d.now - Date.now() };
+      last = { linked: true, timer: d.timer, focus: d.focus, before: d.before, today: d.today, near: d.near, ahead: d.now - Date.now() };
       const goals = what === "goals" && !d.timer ? d.goals ?? [] : null;
       if (goals?.length === 1) return ask("start:" + goals[0].id); // nothing to choose between
       show(goals?.length ? { ...last, goals } : last);

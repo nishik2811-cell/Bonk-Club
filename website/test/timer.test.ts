@@ -179,6 +179,7 @@ test("forgot the timer: time added by hand, for a goal or for anything", async (
   assert.equal(await t.addTime(q, u, DAY, "", " Gym ", 90), true); assert.equal(await t.addTime(q, u, DAY, goal, "", 120), true);
   assert.deepEqual((await list()).map((r) => [r.subject || r.title, r.minutes, r.at]), [["Study", 120, "by hand"], ["Gym", 90, "by hand"]]);
   assert.equal(await minutes(u), 120, "the gym had no goal"); assert.equal(await state(u), null, "nothing starts");
+  assert.deepEqual([await t.focusedOn(q, u, DAY), await t.focusedOn(q, u, DAY)], [(await t.todaysRounds(q, u, DAY)).reduce((n, r) => n + r.minutes, 0), 210], "the total is what the sessions add up to");
   assert.equal(await t.addTime(q, u, DAY, "", "Too much", 16 * 60 - 209), false); assert.equal(await t.addTime(q, u, DAY, "", "Nothing", 0), false); assert.equal(await t.addTime(q, u, DAY, "", "Half", 1.5), false);
   assert.equal(await t.addTime(q, u, DAY, other.goal, "", 10), false, "somebody else's goal"); assert.equal(await t.addTime(q, u, DAY, "999999", "", 10), false);
   const gym = (await list())[1].id;

@@ -39,9 +39,9 @@ function fill({ form, boxes }: Trip) {
 // Where each exam has its own, box(row) is the buttons and files of one exam, and forget(row) is for when that exam goes.
 export function useLectures(form: string, rows?: (n: number[]) => void, had: string[] = []) {
   const [list, set] = useState<Mine[]>([]), [reading, read] = useState(0), [at, look] = useState<number>(), [problem, say] = useState(""), [opening, open] = useState(false), [classes, showClasses] = useState<{ row?: number }>(), [listing, showing] = useState(false), [asking, ask] = useState<{ ids: string[]; row?: number }>(), asked = asking?.ids, [trip, came] = useState<Trip>(), keys = use(DriveContext);
-  const take = async (f: File | string, row?: number, uploaded = false) => {
+  const take = async (f: File | string, row?: number, id?: string) => {
     let l: Mine | string = typeof f === "string" ? f : await readLecture(f);
-    if (uploaded && typeof l !== "string" && (f as File).lastModified) l = { ...l, at: (f as File).lastModified }; // a file on their device only knows when it was downloaded
+    if (id && typeof l !== "string") l = { ...l, file: id, ...((f as File).lastModified && { at: (f as File).lastModified }) }; // a file on their device only knows when it was downloaded
     if (typeof l === "string") say(l); else set((now) => { const mine = { ...l, ...(row !== undefined && { row }) }, rest = now.filter((x) => x.name !== mine.name || x.row !== row); if (rest.length >= MOST_LECTURES) { say(`That's ${MOST_LECTURES} lectures, which is the most for one plan.`); return now; } return [...rest, mine]; });
     read((n) => n - 1);
   };
@@ -53,7 +53,7 @@ export function useLectures(form: string, rows?: (n: number[]) => void, had: str
   const drive = (only: string[] = [], row?: number) => {
     say(""); look(row); if (!signedIn()) { leave(form, only, list, row); return open(true); }
     open(true); ask({ ids: only, row });
-    fromDrive(keys!, read, (f) => take(f, row, true), only, showing).then((got) => { const rest = only.filter((id) => !got.includes(id)); ask(rest.length ? { ids: rest, row } : undefined); }, (e) => say(e instanceof Error ? e.message : "Google didn't answer. Try again.")).finally(() => { open(false); read(0); });
+    fromDrive(keys!, read, (f, id) => take(f, row, id), only, showing).then((got) => { const rest = only.filter((id) => !got.includes(id)); ask(rest.length ? { ids: rest, row } : undefined); }, (e) => say(e instanceof Error ? e.message : "Google didn't answer. Try again.")).finally(() => { open(false); read(0); });
   };
   useEffect(() => {
     const t = comeBack(form); if (t) { set(t.list); look(t.row); ask({ ids: t.ids, row: t.row }); rows?.(t.rows); came(t); }

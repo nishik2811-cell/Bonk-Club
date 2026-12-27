@@ -46,7 +46,7 @@ export default async function Page() {
           <details><summary>Add a long-term goal</summary><AimForm today={today} /></details>
           <h2 className="big">Short-term</h2>
           <Todos todos={todos.filter((t) => !t.day)} today={today} day="" quick="Add something for any day" />
-          {work.length > 0 && <><h2 className="big">Assignments</h2><Assignments work={work} zone={person.time_zone} all /></>}
+          {work.length > 0 && <><h2 className="big">Assignments</h2><Assignments work={work} zone={person.time_zone} /></>}
           <p className="quiet"><Link href="/planner">{plans.length ? "Your plans" : "Make a plan with AI"}</Link></p>
         </aside>
       </section>

@@ -24,7 +24,7 @@ export async function Classroom({ person, said }: { person: Person; said?: strin
   const [work, hidden] = await Promise.all([homeworkOf(query, person.id), hiddenWork(query, person.id)]);
   return (
     <section>
-      <h2 className="tag soft">Assignments</h2>
+      <h2 className="big">Assignments{work.length > 0 && <small>{work.length} left to hand in</small>}</h2>
       {link.expired && <div className="connect"><div><b>Classroom needs connecting again</b><small>Google ends the connection now and then. This list may be out of date.</small></div><Connect again /></div>}
       {link.problem && !link.expired && <div className="connect"><div><b>Classroom couldn&apos;t be read</b><small>{TROUBLE[link.problem]}{work.length > 0 && " This list may be out of date."}</small></div>{link.problem === "blocked" && <Connect again />}</div>}
       {!work.length && !link.problem && !link.expired && <p>Nothing left to hand in.</p>}
@@ -39,17 +39,20 @@ function Work({ of, zone, now }: { of: Homework[]; zone: string; now: number }) 
   const when = (w: Homework) => (w.due !== null ? dueText(w.due, now, zone) : w.posted && `Given ${new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short" }).format(w.posted)}`);
   return <ul className="homework">{of.map((w) => <li key={w.id} className={w.due !== null && w.due < now ? "late" : undefined}><div>{w.link ? <a href={w.link} target="_blank" rel="noopener noreferrer">{w.title}<span className="sr"> (opens Classroom)</span></a> : <b>{w.title}</b>}<small>{w.course}</small></div><span>{when(w)}</span><form action={hideWork.bind(null, w.id)}><button className="plain">{isPost(w) ? "Done" : "Hide"}<span className="sr"> {w.title}</span></button></form></li>)}</ul>;
 }
-// Everything not handed in, sorted: what's coming, what has no date, and what's late. It's on Today and beside the to-do list, where it all starts open.
-export function Assignments({ work, zone, all }: { work: Homework[]; zone: string; all?: boolean }) {
-  const now = Date.now(), has = work.filter((w) => w.due !== null), next = has.filter((w) => w.due! >= now), late = has.filter((w) => w.due! < now).reverse(), none = work.filter((w) => w.due === null);
-  const show = (of: Homework[]) => all && of.length <= 8;
+// One kind of work: the first few in plain sight, and the rest folded under them.
+function Group({ name, of, zone, now, late, most = 3, children }: { name: string; of: Homework[]; zone: string; now: number; late?: boolean; most?: number; children?: React.ReactNode }) {
+  if (!of.length) return null;
+  const more = of.slice(most);
+  return <section className="work"><h3 className={late ? "late" : undefined}>{name} <span>{of.length}</span></h3>{children}<Work of={of.slice(0, most)} zone={zone} now={now} />{more.length > 0 && <details><summary>{more.length} more</summary><Work of={more} zone={zone} now={now} /></details>}{late !== undefined && of.length > 1 && <HideAll late={late} n={of.length} />}</section>;
+}
+// Everything not handed in, sorted: what's coming, what has no date, and what's late. It's on Today and beside the to-do list.
+export function Assignments({ work, zone }: { work: Homework[]; zone: string }) {
+  const now = Date.now(), has = work.filter((w) => w.due !== null), none = work.filter((w) => w.due === null);
   return (
     <>
-      {next.length > 0 && <details open><summary>Upcoming ({next.length})</summary><Work of={next.slice(0, 5)} zone={zone} now={now} />{next.length > 5 && <details><summary>{next.length - 5} more</summary><Work of={next.slice(5)} zone={zone} now={now} /></details>}</details>}
-      {none.length > 0 && <details open={show(none)}><summary>Left to do, no due date ({none.length})</summary>
-        {none.some(isPost) && <p className="quiet"><small>Some were only posted as a file, so Classroom can&apos;t tell when you&apos;ve finished them. Press Done when you have.</small></p>}
-        <Work of={none} zone={zone} now={now} />{none.length > 1 && <HideAll late={false} n={none.length} />}</details>}
-      {late.length > 0 && <details open={show(late)}><summary>Missed ({late.length})</summary><Work of={late} zone={zone} now={now} />{late.length > 1 && <HideAll late n={late.length} />}</details>}
+      <Group name="Upcoming" of={has.filter((w) => w.due! >= now)} zone={zone} now={now} most={5} />
+      <Group name="Left to do, no due date" of={none} zone={zone} now={now} late={false}>{none.some(isPost) && <p className="quiet"><small>Some were only posted as a file, so Classroom can&apos;t tell when you&apos;ve finished them. Press Done when you have.</small></p>}</Group>
+      <Group name="Missed" of={has.filter((w) => w.due! < now).reverse()} zone={zone} now={now} late />
     </>
   );
 }

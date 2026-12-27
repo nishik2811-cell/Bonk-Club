@@ -156,7 +156,7 @@ async function rewrite(q: Query, me: string, today: string, p: Plan, topics: Top
   const known: Found[] = [...new Map([...topics.slice(kept).flatMap((t) => t.sources), ...p.sources].map((s) => [s.url, { ...s, text: "" }])).values()].slice(0, 12);
   const more = !p.exams && (to.days !== p.days || to.span !== spanOf(p)), looked = search || more ? await research(search ? [search] : p.lectures.some((l) => l.text) ? extras(to.goal, p.lectures) : [`${to.goal} full syllabus topics in order`]).catch(() => []) : [], found = [...new Map([...looked, ...known].map((f) => [f.url, f])).values()].slice(0, 15);
   const about = `${kept ? `They have already covered:\n${lines(topics.slice(0, kept))}\n` : ""}The rest of their plan now:\n${topics.slice(kept).map((t) => `- ${t.exam ? `${t.exam}: ` : ""}${t.topic}: ${t.task}`).join("\n")}\n\nChange it like this and keep the rest as close as you can: ${wish}\nIf there are more days than topics, split the big ones up, go deeper, and add what comes next in the subject. Every topic is named differently: never go through the same ones again.`;
-  let days: (Omit<Topic, "exam"> & { exam_id?: string })[], note: string, ends: string | null = null;
+  let days: Omit<Topic, "exam">[], note: string, ends: string | null = null;
   if (p.exams) {
     const x = exams.length ? examAsk(exams, { ...size, starts_on: p.starts_on }, from, p.level, files) : undefined;
     if (!x?.slots.length) throw new TooShort("no days left before the exams");

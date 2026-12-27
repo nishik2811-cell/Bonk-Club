@@ -36,6 +36,7 @@ export default async function Profile() {
     <>
       <Hero on="profile"><Picture name={person.name} picture={picture} /><p className="tag">@{person.username}</p><h1>{person.name}</h1></Hero>
       <section className="page">
+        {person.admin && <Link className="note" href="/admin"><b>Admin page</b><span>Numbers, people, plans and study bots</span></Link>}
         <Numbers f={f} />
         <h2 className="tag soft">Your story</h2>
         <Stories rings={stories.filter((s) => s.mine)} now={Date.now()} />
@@ -53,7 +54,6 @@ export default async function Profile() {
         {!notch && <p className="linked"><span>Want your timer and a cat on your computer&apos;s screen?</span><Link href="/notch">Meet Desk Cat</Link></p>}
         <p className="linked"><span>Not sure how to do something?</span><Link href="/guide">See how it all works</Link></p>
         <p className="quiet">Signed in as {person.email}. Only you can see that.</p>
-        {person.admin && <p className="linked"><span>You run this site.</span><Link href="/admin">Admin page</Link></p>}
         <p className="quiet">Something broken, or got an idea? Write to <a href={`mailto:${MAIL}`}>{MAIL}</a>.</p>
         {members.length > 0 && <details className="add"><summary>People on this site ({members.length})</summary><Members people={members} /></details>}
         <form action={signOut} className="out"><button className="small" type="submit">Sign out</button></form>

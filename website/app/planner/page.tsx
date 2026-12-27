@@ -1,7 +1,7 @@
 import Link from "@/app/link";
 import { redirect } from "next/navigation";
 import { Hero } from "../hero";
-import { doneCount, Links, NextDays, PlanToday, shortDay, Topics } from "./parts";
+import { doneCount, Links, Name, NextDays, PlanToday, shortDay, Topics } from "./parts";
 import { ExamPlanForm } from "../calendar/calendar-ui";
 import { Linked } from "./linked";
 import { Accept, Chat, Choose, OtherPlans, PlanForm, RemovePlan, TakeIn, Waiting, Ways, type Start } from "./planner-ui";
@@ -62,7 +62,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
         {back}
         <p>{days === 1 ? "1 day" : `${days} days`} of {how.uneven && "about "}{minutesText(plan.daily)}{plan.count > days && ` in ${how.uneven ? "short" : Math.round(plan.daily / plan.base)} sittings`}, starting today. That leaves room up to {minutesText(how.most)} a day for catching up if you miss one.</p>
         {plan.note && <p className="quiet"><Linked text={plan.note} plans={rest} /></p>}
-        {plan.lectures.length > 0 && <><h2 className="tag soft">Your lectures</h2><ul className="chosen">{plan.lectures.map((l) => <li key={`${l.exam} ${l.name}`}><span>{l.name}</span><small>{exams.flatMap((e) => (e.id === l.exam ? `${e.subject}, ` : []))}{isPaper(l) && (isAssignment(l.name) ? "Assignment, " : "Question paper, ")}{l.pages} {l.pages === 1 ? "page" : "pages"}{l.hours && `, ${l.hard === 3 ? "hard" : l.hard === 1 ? "easy" : "medium"}, about ${minutesText(Math.round(l.hours * 60))}`}{!l.text && ". Only pictures, so what's in it couldn't be read"}</small></li>)}</ul></>}
+        {plan.lectures.length > 0 && <><h2 className="tag soft">Your lectures</h2><ul className="chosen">{plan.lectures.map((l) => <li key={`${l.exam} ${l.name}`}><span><Name name={l.name} file={l} /></span><small>{exams.flatMap((e) => (e.id === l.exam ? `${e.subject}, ` : []))}{isPaper(l) && (isAssignment(l.name) ? "Assignment, " : "Question paper, ")}{l.pages} {l.pages === 1 ? "page" : "pages"}{l.hours && `, ${l.hard === 3 ? "hard" : l.hard === 1 ? "easy" : "medium"}, about ${minutesText(Math.round(l.hours * 60))}`}{!l.text && ". Only pictures, so what's in it couldn't be read"}</small></li>)}</ul></>}
         {aiReady() && <Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first={`Does this look right? Tell me what to change: longer or shorter, other days, less time, or something you already know. ${plan.lectures.length ? "Add another lecture with +." : "There are no lectures in this plan. Add yours with + and I'll write it again from them."}`} said={said} busy={plan.trimming} hint="Make it 6 weeks" others={rest} />}
         <NextDays plan={plan} today={today} />
         {others}

@@ -9,15 +9,17 @@ const KEEP = 3600; // so a notch that was disconnected finds out within the hour
 const tag = (userId: string) => `quiet-${userId}`;
 const calm = (e: unknown) => { console.error("[quiet]", (e as Error).message); return null; };
 
-type Quiet = { focus: number; before: string | null; id?: string };
+type Quiet = { focus: number; before: string | null; today?: number; id?: string };
 export const quiet = async (key: string) => (await cache()?.get(sha256(key)).catch(calm)) as Quiet | null | undefined;
 
+// How long today's total stays true: a day turns over on the hour, on their own clock.
+export const toTheHour = (zone: string, now = new Date()) => KEEP - Number(new Intl.DateTimeFormat("en", { timeZone: zone, minute: "numeric" }).format(now)) * 60 - now.getUTCSeconds();
 // Something may have started while we were looking, so look back once more after saving.
-export async function saveQuiet(key: string, userId: string, answer: Quiet, asked: number) {
+export async function saveQuiet(key: string, userId: string, answer: Quiet, asked: number, keep = KEEP) {
   const c = cache();
   if (!c) return;
   try {
-    await c.set(sha256(key), { ...answer, id: userId }, { ttl: KEEP, tags: [tag(userId)], name: "quiet" }); // the name is shown in Vercel, so never the key
+    await c.set(sha256(key), { ...answer, id: userId }, { ttl: keep, tags: [tag(userId)], name: "quiet" }); // the name is shown in Vercel, so never the key
     if (Number(await c.get(`stirred-${userId}`)) >= asked) await c.delete(sha256(key));
   } catch (e) { calm(e); }
 }

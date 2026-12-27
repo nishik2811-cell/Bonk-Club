@@ -10,7 +10,8 @@ import { query } from "@/lib/db";
 import { hasNotch } from "@/lib/notch";
 import { inbox, me } from "@/lib/session";
 import { APP } from "@/lib/site";
-import { timerNow } from "@/lib/timer";
+import { dayFor } from "@/lib/days";
+import { focusedOn, timerNow } from "@/lib/timer";
 import { calling, together } from "@/lib/together";
 
 const sans = Inter_Tight({ subsets: ["latin"], variable: "--sans" });
@@ -20,14 +21,14 @@ export const metadata: Metadata = { title: APP, description: "Study with your fr
 export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#e6e1df" }, { media: "(prefers-color-scheme: dark)", color: "#0d0705" }] };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const person = await me(), [clock, notch] = person ? await Promise.all([timerNow(query, person.id), hasNotch(query, person.id)]) : [{ timer: null, now: 0 }, false];
+  const person = await me(), [clock, notch, focused] = person ? await Promise.all([timerNow(query, person.id), hasNotch(query, person.id), focusedOn(query, person.id, dayFor(person))]) : [{ timer: null, now: 0 }, false, 0];
   const [calls, mates] = person ? await Promise.all([calling(query, person.id, clock.timer), together(query, person.id, clock.timer)]) : [[], undefined];
   return (
     <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`} data-break={clock.timer?.state === "break" || undefined}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />
         <Boot />
-        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} calls={calls} mates={mates} ends={person?.day_ends} />
+        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} calls={calls} mates={mates} ends={person?.day_ends} focused={focused} />
         <main className="panel">{children}</main>
         {person && <Hits waiting={(await inbox()).hits} />}
         <Cursor />

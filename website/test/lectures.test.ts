@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { deflateRawSync, gunzipSync } from "node:zlib";
 import { test } from "node:test";
-import { isAssignment, brief, cleanLectures, lectureDay, inOrder, lecturesAsk, missed, orderOf, outline, readLecture, isPaper, spots, whereIs, type Lecture } from "../lib/lectures.ts";
+import { isAssignment, brief, cleanLectures, lectureDay, inOrder, filesOn, lecturesAsk, missed, orderOf, outline, readLecture, isPaper, spots, whereIs, type Lecture } from "../lib/lectures.ts";
 import { readWeights } from "../lib/planner.ts";
 
 // The smallest zip that works, with one packed file per name.
@@ -94,4 +94,9 @@ test("Word files, old and new, and plain text are read", async () => {
 test("assignments are known by their name, and are for solving", () => {
   assert.deepEqual(["DBW_Assignment-3", "LAB03", "lab no. 5", "HW2", "Lab Sheet 1", "Assignment 2 solutions", "Marks of Assignment 1", "Lecture 4 labels", "Collaborate 5"].map(isAssignment), [true, true, true, true, true, false, false, false, false]);
   const l = (name: string) => ({ name, pages: 2, words: 9, text: "" }); assert.deepEqual(inOrder([l("Assignment 1"), l("L2 Joins"), l("L1 SQL")]).map((x) => x.name), ["L1 SQL", "L2 Joins", "Assignment 1"]);
+});
+test("a topic knows which file it's from, and only a real file id is kept", () => {
+  const l = (name: string, file?: string, exam?: string) => ({ name, pages: 9, words: 90, text: "", file, exam }), all = [l("Unit 1", "f1", "1"), l("Unit 1", "f2", "2"), l("From my laptop")], t = (topic: string, exam_id?: string) => ({ topic, task: "Read it", exam_id });
+  assert.deepEqual(filesOn(all, [t("Unit 1: sets", "2"), t("From my laptop"), t("Revision")]).map((x) => x.map((f) => f.file)), [["f2"], [], []]);
+  assert.deepEqual(cleanLectures(JSON.stringify([l("A", "1a_B-c"), l("B", "x&y=/../z"), l("C")])).map((x) => x.file), ["1a_B-c", undefined, undefined]);
 });

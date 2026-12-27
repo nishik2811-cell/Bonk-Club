@@ -31,7 +31,7 @@ export function Scroll({ says, children }: { says: Record<Place, string>; childr
       at = at < 0 ? want : at + (want - at) * near(12); // smooths the steps of a mouse wheel
       open += (Number(opening.current) - open) * near(8);
       const since = now - landed, spread = soft(clamp((since - DROP * (cards.length + 2)) / SPREAD));
-      const w = Math.min(W * 0.62, H * 0.66), h = H * 0.68, size = cards.map((_, i) => mix(1, SMALL, soft(clamp(Math.abs(i - at)))));
+      const w = Math.min(W * (W < 700 ? 0.9 : 0.62), H * 0.66), h = H * 0.68, size = cards.map((_, i) => mix(1, SMALL, soft(clamp(Math.abs(i - at)))));
       // Stack the cards at their sizes, then slide the stack so the one being looked at sits in the middle.
       const centres: number[] = []; let y = 0;
       size.forEach((s, i) => { y += i ? (size[i - 1] + s) * h / 2 + H * GAP : 0; centres.push(y); });

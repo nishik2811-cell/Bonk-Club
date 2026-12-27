@@ -1,4 +1,5 @@
 import Link from "@/app/link";
+import { fileLink, filesOn, type Lecture } from "@/lib/lectures";
 import { named } from "@/lib/named";
 import { minutesText, shortDay, weekday } from "@/lib/days";
 import { asIf, pace, paceText, place, timed as byTimer, type Placed, type Plan, type Source, type Topic } from "@/lib/plan";
@@ -7,7 +8,9 @@ import { DropTopic, Tick } from "./planner-ui";
 
 export { shortDay };
 // Titles in another script often come out of a PDF broken, so those show the site instead.
-export const Links = ({ sources }: { sources: Source[] }) => sources.length > 0 && <p className="links">{sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer nofollow">{/\p{Script=Latin}/u.test(s.title) ? s.title : new URL(s.url).host.replace(/^www\./, "")}<span className="sr"> (opens in a new tab)</span></a>)}</p>;
+export const Links = ({ sources, files = [] }: { sources: Source[]; files?: Lecture[] }) => sources.length + files.length > 0 && <p className="links">{files.map((l) => <a key={l.file} href={fileLink(l)} target="_blank" rel="noopener noreferrer">{l.name}<span className="sr"> (opens at Google)</span></a>)}{sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer nofollow">{/\p{Script=Latin}/u.test(s.title) ? s.title : new URL(s.url).host.replace(/^www\./, "")}<span className="sr"> (opens in a new tab)</span></a>)}</p>;
+// A topic's name opens the file it's about. The rest of its row still opens what to do.
+export const Name = ({ name, file }: { name: string; file?: Lecture }) => (file?.file ? <a href={fileLink(file)} target="_blank" rel="noopener noreferrer">{name}<span className="sr"> (opens {file.name} at Google)</span></a> : name);
 const SAYS: Record<Placed["state"], string> = { done: "Done", today: "Today", later: "", nofit: "Doesn't fit yet" };
 
 // Finished by the timer alone, without a tick.
@@ -15,12 +18,12 @@ const timed = (plan: Plan, t: Topic, i: number) => plan.state === "active" && !t
 export const doneCount = (plan: Plan, topics: Topic[]) => topics.filter((t, i) => t.done || timed(plan, t, i)).length;
 
 export function Topics({ plan, topics, today }: { plan: Plan; topics: Topic[]; today: string }) {
-  const going = plan.state === "active", at = place(asIf(plan, today), today);
+  const going = plan.state === "active", at = place(asIf(plan, today), today), files = filesOn(plan.lectures, topics);
   return <ol className="topics">{topics.map((t, i) => (
     <li key={`${i} ${t.topic}`} className={[at[i]?.state !== "done" && at[i]?.state, going && "ticking", (t.done || timed(plan, t, i)) && "done"].filter(Boolean).join(" ")}>
       {going && <Tick plan={plan.id} n={i + 1} name={named(t)} done={Boolean(t.done)} timed={timed(plan, t, i)} />}
       <span className="tag soft">{t.done ? "Done" : SAYS[at[i].state] || shortDay(at[i].day!)}</span>
-      <details><summary>{named(t)}</summary><p>{t.task}</p><Links sources={t.sources} /></details>
+      <details><summary><Name name={named(t)} file={files[i][0]} /></summary><p>{t.task}</p><Links sources={t.sources} files={files[i]} /></details>
       {going && !timed(plan, t, i) && plan.count > 1 && <DropTopic plan={plan.id} n={i + 1} name={named(t)} />}
     </li>))}</ol>;
 }
@@ -47,12 +50,12 @@ export function DayTick({ plan, topics, today, day = nearest(plan, today) }: { p
 }
 // What a plan has for one day, with its name over it. Today also says when what's left doesn't fit.
 export function PlanDay({ plan, topics, today, day }: { plan: Plan; topics: Topic[]; today: string; day: string }) {
-  const on = place(plan, today).filter((x) => x.day === day), stuck = day === today && !pace(plan, today).fits;
+  const on = place(plan, today).filter((x) => x.day === day), stuck = day === today && !pace(plan, today).fits, files = filesOn(plan.lectures, topics);
   if (!on.length && !stuck) return null;
   return (
     <section className="plan-day">
       <h3>{on.length > 0 && <DayTick plan={plan} topics={topics} today={today} day={day} />}<Link href={`/planner?plan=${plan.id}`}>{plan.goal}</Link></h3>
-      <ul>{on.map(({ i }) => { const t = topics[i], name = named(t), full = timed(plan, t, i); return <li key={`${i} ${name}`} className={t.done || full ? "done" : undefined}><Tick plan={plan.id} n={i + 1} name={name} done={Boolean(t.done)} timed={full} /><details><summary>{name}</summary><p>{t.task}</p><Links sources={t.sources} /></details>{!full && plan.count > 1 && <DropTopic plan={plan.id} n={i + 1} name={name} />}</li>; })}</ul>
+      <ul>{on.map(({ i }) => { const t = topics[i], name = named(t), full = timed(plan, t, i); return <li key={`${i} ${name}`} className={t.done || full ? "done" : undefined}><Tick plan={plan.id} n={i + 1} name={name} done={Boolean(t.done)} timed={full} /><details><summary><Name name={name} file={files[i][0]} /></summary><p>{t.task}</p><Links sources={t.sources} files={files[i]} /></details>{!full && plan.count > 1 && <DropTopic plan={plan.id} n={i + 1} name={name} />}</li>; })}</ul>
       {stuck && <p className="rescue">What&apos;s left doesn&apos;t fit in {minutesText(plan.minutes)} a day any more. <Link href={`/planner?plan=${plan.id}`}>Choose what to do</Link></p>}
     </section>
   );
@@ -61,12 +64,12 @@ export function PlanDay({ plan, topics, today, day }: { plan: Plan; topics: Topi
 // "under" is for below its goal in the day's list, which says the name already. "title" is for when that goal isn't in the list.
 export function PlanToday({ plan, topics, today, title, under }: { plan: Plan; topics: Topic[]; today: string; title?: boolean; under?: boolean }) {
   const day = nearest(plan, today), on = day === today, next = on ? null : day, now = place(plan, today).filter((x) => x.day && x.day === day && (on || title || under)), all = now.length > 0 && <DayTick plan={plan} topics={topics} today={today} />;
-  const { fits, days } = pace(plan, today), why = paceText(plan, today), away = title || under;
+  const { fits, days } = pace(plan, today), why = paceText(plan, today), away = title || under, files = filesOn(plan.lectures, topics);
   return (
     <section className="plan-today">
       {title ? <h3>{all}<Link href={`/planner?plan=${plan.id}`}>{plan.goal}</Link><small>{doneCount(plan, topics)} of {plan.count} done</small></h3> : !under && <h3>{all}Today</h3>}
       {!on && fits && <p className="quiet">{next ? `Nothing from this plan today. ${away ? `Next, on ${shortDay(next)}:` : `It goes on ${shortDay(next)}.`}` : days.length ? "" : "That's the whole plan done."}</p>}
-      {now.map(({ i }) => { const t = topics[i], name = named(t), full = timed(plan, t, i); return <div key={`${i} ${name}`} className={t.done || full ? "done" : undefined}><Tick plan={plan.id} n={i + 1} name={name} done={Boolean(t.done)} timed={full} /><div><strong>{name}</strong><p>{t.task}</p><Links sources={t.sources} /></div>{!full && plan.count > 1 && <DropTopic plan={plan.id} n={i + 1} name={name} />}</div>; })}
+      {now.map(({ i }) => { const t = topics[i], name = named(t), full = timed(plan, t, i); return <div key={`${i} ${name}`} className={t.done || full ? "done" : undefined}><Tick plan={plan.id} n={i + 1} name={name} done={Boolean(t.done)} timed={full} /><div><strong><Name name={name} file={files[i][0]} /></strong><p>{t.task}</p><Links sources={t.sources} files={files[i]} /></div>{!full && plan.count > 1 && <DropTopic plan={plan.id} n={i + 1} name={name} />}</div>; })}
       {fits ? why && <p className="quiet">{why}</p> : away && <p className="rescue">What&apos;s left doesn&apos;t fit in {minutesText(plan.minutes)} a day any more. <Link href={`/planner?plan=${plan.id}`}>Choose what to do</Link></p>}
     </section>
   );

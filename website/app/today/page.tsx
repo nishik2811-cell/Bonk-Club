@@ -51,8 +51,8 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
         <h2 className="big">To do</h2>
         <Todos todos={todos} today={today} />
         <p className="quiet"><Link href="/todo">Your whole to-do list</Link>, with your plans and long-term goals</p>
-        {exams.length > 0 && <><h2 className="tag soft"><Link href="/calendar">Exams coming up</Link></h2><ExamList exams={exams.slice(0, 4).map((e) => ({ ...e, when: inDays(e.day, today) }))} /></>}
         <Classroom person={person} said={(await searchParams).classroom} />
+        {exams.length > 0 && <><h2 className="tag soft"><Link href="/calendar">Exams coming up</Link></h2><ExamList exams={exams.slice(0, 4).map((e) => ({ ...e, when: inDays(e.day, today) }))} /></>}
         {earlier.length > 0 && (
           <details className="earlier" open={Boolean(mine?.rescue)}>
             <summary>Yesterday: {doneBefore} of {earlier.length} done</summary>

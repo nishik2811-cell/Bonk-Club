@@ -52,6 +52,7 @@ export async function addTime(f: FormData): Promise<{ error?: string; added?: nu
   if (!(minutes >= 1)) return { error: "Type how long it was." };
   const subject = text(f, "subject").trim() || (goal ? "" : await timer.newName(query, p.id, today, ""));
   if (!/^\d{0,18}$/.test(goal) || !(await timer.addTime(query, p.id, today, goal, subject, minutes))) return { error: "That's more than 16 hours for today, or that goal isn't there any more." };
+  await stir(p.id);
   fresh();
   return { added: minutes };
 }
