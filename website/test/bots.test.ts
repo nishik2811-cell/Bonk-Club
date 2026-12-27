@@ -71,6 +71,7 @@ test("Ishaan hits friends who slack off in the evening, once a day, and nobody e
   assert.deepEqual(await play("19:00"), [[busy, "Ishaan"]]);
   assert.deepEqual(await play("19:00"), []);
   await q("insert into pokes (from_id, to_id, day, kind) values ($1, $2, $3::date, 'bonk')", [gone, riya, D]);
+  await g.addGoal(q, riya, D, { title: "Not ticked", days: 127, targetMinutes: null }); // or, run in the evening, she'd have finished by now
   assert.deepEqual(await play("19:10"), []); // the same rule as for people: finish your own day first
   await q("update goals set days = 0 where user_id = $1", [riya]); assert.deepEqual(await play("19:10"), [[gone, "Riya"]]);
 });
