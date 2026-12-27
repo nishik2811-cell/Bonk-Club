@@ -27,4 +27,5 @@ export const PLACES = {
   profile: { name: "You", href: "/profile", src: profile, top: "50% 50%", words: "MAIN CHARACTER", by: by("La Chaîne des Maures") },
 };
 export const GUIDE = { name: "Guide", href: "/guide", src: cloud, top: "50% 20%", words: "ASK AWAY" };
+export const NEWS = { name: "Notifications", href: "/news", src: friends, top: "50% 60%", words: "YOU'VE GOT MAIL" };
 export type Place = keyof typeof PLACES;

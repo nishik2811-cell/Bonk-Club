@@ -296,6 +296,8 @@ alter table study_groups add column if not exists picture_key text unique;
 alter table study_groups add column if not exists picture bytea;
 alter table classroom add column if not exists problem text; -- why the last check didn't work, see TROUBLE in lib/named.ts
 alter table homework add column if not exists hidden boolean not null default false; -- they don't want to see it here; it stays in Classroom
+alter table homework alter column due_at drop not null;            -- teachers often set no date
+alter table homework add column if not exists posted_at timestamptz;
 alter table users add column if not exists seen_on date; -- the last day they opened the site, in their own time zone
 alter table users add column if not exists plan_limit int; -- new plans in 30 days, when the admin gave them their own number
 create table if not exists site (one boolean primary key default true check (one), plans int not null); -- what the admin changed for everyone
@@ -325,7 +327,10 @@ create index if not exists calls_waiting on calls (to_id) where not declined and
 alter table users add column if not exists recap_seen date; -- the Monday of the last weekly recap they opened
 alter table stories add column if not exists week jsonb; -- the numbers of a shared weekly recap, see lib/recap.ts
 alter table users add column if not exists guide smallint not null default 2; -- 0: hasn't seen the welcome, 1: has first steps to do, 2: done with it
-alter table users alter column guide set default 0; -- so only people who join from now on get it`;
+alter table users alter column guide set default 0; -- so only people who join from now on get it
+alter table users add column if not exists news_seen timestamptz not null default now(); -- everything before it is read, behind the bell
+alter table users add column if not exists news_read text[] not null default '{}'; -- and the ones since then that they opened
+alter table group_members add column if not exists asked_at timestamptz not null default now();`;
 
 export async function localDb(dir?: string): Promise<Query> {
   const { PGlite } = await import("@electric-sql/pglite");

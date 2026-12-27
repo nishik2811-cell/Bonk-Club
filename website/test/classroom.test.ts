@@ -34,26 +34,26 @@ test("the key is stored encrypted", async () => {
 });
 test("only open work with a date, from every page, and only yours", async () => {
   reply = google(); const u = await person(), other = await person();
-  assert.equal(await c.connect(q, u, "code"), "connected"); await c.sync(q, u, NOW);
-  assert.deepEqual((await c.homeworkOf(q, u)).map((w) => [w.id, w.title, w.course, w.link]), [["2/a", "Lab", "Physics", null], ["1/un", "Taken back", "CS", null], ["1/a", "Trees", "CS", "https://classroom.google.com/x"]]);
+  assert.equal(await c.connect(q, u, "code"), "connected"); await c.sync(q, u);
+  assert.deepEqual((await c.homeworkOf(q, u)).map((w) => [w.id, w.title, w.course, w.link]), [["1/old", "Old", "CS", null], ["2/a", "Lab", "Physics", null], ["1/un", "Taken back", "CS", null], ["1/a", "Trees", "CS", "https://classroom.google.com/x"], ["1/free", "No date", "CS", null]]);
   assert.deepEqual(await c.homeworkOf(q, other), []);
   assert.ok(asked.some((x) => x.searchParams.get("studentId") === "me" && x.searchParams.get("courseStates") === "ACTIVE"));
 });
 test("handing in clears it, and a class that can't be read keeps its list", async () => {
-  reply = google(); const u = await person(); await c.connect(q, u, "code"); await c.sync(q, u, NOW);
+  reply = google(); const u = await person(); await c.connect(q, u, "code"); await c.sync(q, u);
   const had = work["1"]; work["1"] = [];
-  reply = google("2"); await c.sync(q, u, NOW); work["1"] = had;
+  reply = google("2"); await c.sync(q, u); work["1"] = had;
   assert.deepEqual((await c.homeworkOf(q, u)).map((w) => w.id), ["2/a"]);
-  reply = () => new Response("", { status: 503 }); await c.sync(q, u, NOW);
+  reply = () => new Response("", { status: 503 }); await c.sync(q, u);
   assert.equal((await c.homeworkOf(q, u)).length, 1); assert.equal((await c.linkOf(q, u))!.expired, false);
 });
 test("it says why Classroom said no, and forgets it once it works", async () => {
   reply = google(); const u = await person(); await c.connect(q, u, "code"); const no = (error: object) => (url: URL) => (url.pathname === "/token" ? Response.json({ access_token: "a", scope: `${scope} https://www.googleapis.com/auth/classroom.announcements.readonly https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly` }) : Response.json({ error }, { status: 403 }));
   for (const [error, why] of [[{ message: "@ClassroomApiDisabled The user is not permitted to access the Classroom API.", status: "PERMISSION_DENIED" }, "blocked"], [{ message: "@ClassroomDisabled The user is not permitted to access Classroom.", status: "PERMISSION_DENIED" }, "blocked"],
     [{ message: "Google Classroom API has not been used in project 1 before or it is disabled.", status: "PERMISSION_DENIED", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "SERVICE_DISABLED" }] }, "off"], [{ message: "No", status: "PERMISSION_DENIED" }, "failed"]] as const) {
-    reply = no(error); await c.sync(q, u, NOW); assert.equal((await c.linkOf(q, u))!.problem, why); assert.equal(await c.posted(q, u), why);
+    reply = no(error); await c.sync(q, u); assert.equal((await c.linkOf(q, u))!.problem, why); assert.equal(await c.posted(q, u), why);
   }
-  reply = google(); await c.sync(q, u, NOW); assert.equal((await c.linkOf(q, u))!.problem, null);
+  reply = google(); await c.sync(q, u); assert.equal((await c.linkOf(q, u))!.problem, null);
 });
 test("a connection Google has ended says so, and unticked boxes aren't saved", async () => {
   reply = google(); const u = await person(); await c.connect(q, u, "code");
@@ -81,7 +81,7 @@ test("lectures come by class, newest first, without what can't be read, and only
   const u = await person(); assert.equal(await c.posted(q, u), "connect");
   reply = classes; await c.connect(q, u, "code"); assert.equal(await c.posted(q, u), "again"); // connected before this existed
   given = `${scope} ${more.join(" ")}`; const got = await c.posted(q, u); assert.ok(Array.isArray(got));
-  assert.deepEqual(got.map((x) => [x.name, x.files.map((f) => [f.id, f.post]), x.other, x.failed]), [["CS", [["a", "Slides for today"], ["c", "Slides for today"], ["p", "Unit 1"]], 1, false], ["Physics", [], 0, true]]);
+  assert.deepEqual(got.map((x) => [x.name, x.files.map((f) => [f.id, f.post]), x.other, x.failed]), [["CS", [["a", "Slides for today"], ["c", "Slides for today"], ["p", "Unit 1"]], ["L1.mp4"], false], ["Physics", [], [], true]]);
   given = `${scope} ${more[0]}`; asked = []; await c.posted(q, u); assert.ok(!asked.some((x) => x.pathname.endsWith("/announcements"))); // only what was allowed
   reply = () => Response.json({ error: "invalid_grant" }, { status: 400 }); assert.equal(await c.posted(q, u), "again"); assert.equal((await c.linkOf(q, u))!.expired, true);
   assert.deepEqual(new URL(c.classroomUrl("s")).searchParams.get("scope")!.split(" ").filter((s) => more.includes(s)), more);
@@ -99,4 +99,22 @@ test("the key for picked Drive files is only taken when Google gave that permiss
   reply = () => Response.json({ access_token: "k", expires_in: 3600, scope: drive }); const k = await c.driveKey("code"); assert.equal(k!.value, "k"); assert.ok(k!.until > Date.now() + 50 * 60e3 && k!.until < Date.now() + 60 * 60e3);
   reply = () => Response.json({ access_token: "k", scope: "openid" }); assert.equal(await c.driveKey("code"), null);
   reply = () => new Response("", { status: 500 }); await assert.rejects(c.driveKey("code"));
+});
+test("assignments posted as files are listed until they're done, and the ones with a hand-in aren't listed twice", async () => {
+  const more = ["courseworkmaterials", "announcements"].map((s) => `https://www.googleapis.com/auth/classroom.${s}.readonly`).join(" "), file = (id: string, title: string) => ({ driveFile: { driveFile: { id, title } } }), creationTime = "2026-12-01T00:00:00Z";
+  let down = false, due = {};
+  reply = (url) => { const at = url.pathname.slice("/v1/courses/".length);
+    if (url.pathname === "/token") return Response.json({ access_token: "acc", refresh_token: "ref", scope: `${scope} ${more}` });
+    if (url.pathname === "/v1/courses") return Response.json({ courses: [{ id: "9", name: "DBW Lab" }] });
+    if (at.endsWith("/studentSubmissions")) return Response.json({ studentSubmissions: [{ courseWorkId: "in", state: "TURNED_IN" }] });
+    if (at === "9/courseWork") return Response.json({ courseWork: [{ id: "in", title: "Lab 1", creationTime, materials: [file("f1", "Assignment 1.docx")] }, { id: "op", title: "Lab 2", creationTime, materials: [file("f2", "Assignment 2.docx")], ...due }] });
+    if (at === "9/announcements") return down ? new Response("", { status: 403 }) : Response.json({ announcements: [{ id: "n", text: "Assignment 1 marks are up", materials: [file("f1", "Assignment 1.docx"), file("m", "Marks.pdf")] }] });
+    return Response.json({ courseWorkMaterial: [{ id: "p", title: "Sheets", creationTime, materials: [file("f3", "DBW_Assignment_3.docx"), file("f4", "Assignment 4.doc"), file("l", "Joins.pdf")] }, { id: "s", title: "Lab 5", creationTime, materials: [file("x", "schema.sql"), file("y", "notes.png")] }] });
+  };
+  const u = await person(); await c.connect(q, u, "code"); const names = async () => (await c.homeworkOf(q, u)).map((w) => w.title).sort();
+  assert.deepEqual(await names(), ["Assignment 4", "DBW_Assignment_3", "Lab 2", "Lab 5"]); const all = await c.homeworkOf(q, u); assert.deepEqual(all.filter(c.isPost).length, 3); assert.equal(all[0].posted, Date.parse(creationTime));
+  const got = await c.posted(q, u); assert.ok(Array.isArray(got)); assert.deepEqual([got[0].files.map((f) => f.id).sort(), got[0].other], [["f1", "f2", "f3", "f4", "l", "m", "x"], ["notes.png"]]);
+  await c.hideWork(q, u, all.find((w) => w.title === "Assignment 4")!.id); down = true; await c.sync(q, u); assert.deepEqual(await names(), ["DBW_Assignment_3", "Lab 2", "Lab 5"]); // done stays done, and nothing goes missing while one list can't be read
+  await c.hideAll(q, u, false); assert.deepEqual(await names(), []); due = on(28); await c.sync(q, u); assert.deepEqual(await names(), ["Lab 2"]); // it got a date, so it's back
+  due = { dueDate: { year: 2020, month: 1, day: 5 } }; await c.sync(q, u); assert.deepEqual(await names(), ["Lab 2"]); await c.hideAll(q, u, true); await c.sync(q, u); assert.deepEqual(await names(), []); // years late still counts, until it's hidden
 });

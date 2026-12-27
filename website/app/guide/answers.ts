@@ -15,6 +15,8 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
     ["How do I tick something off?", "Press the circle beside it, and press again to undo. A goal with a set time ticks itself once you've put the time in."],
     ["I studied without the timer. How do I add it?", "Find that goal on Today.", "Type how many minutes in its box.", "Press *Add minutes*. Friends can see it was added by hand.", "For anything that isn't a goal, use *Forgot the timer? Add your time* on Focus."],
     ["How do streaks work?", "Finish everything you set for the day and your streak goes up by one. Miss a day and it starts again. Days with nothing set don't count either way."],
+    ["Where are my assignments?", "Connect Google Classroom on Today. They're under *Assignments*, sorted into *Upcoming*, *Left to do* and *Missed*.", "Handing one in at Classroom takes it off. If your teacher only posted a file, press *Done* yourself."],
+    ["What does the bell do?", "It opens *Notifications*: friend requests, hits, new and missed assignments, exams that are close, and new badges. The number is how many are new. Opening one reads it, and *Read all* clears the number."],
     ["I forgot to tick something yesterday", "Open *Yesterday* on the Today page and tick it there. You have until today ends, which is 4am unless you changed it."],
   ] },
   todo: { what: "Everything still to do, day by day, with your plans in it.", answers: [
@@ -30,7 +32,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   planner: { what: "Say what you want done and by when, and AI writes a plan for each day.", answers: [
     ["How do I plan for my exams?", "Pick *My exams*, then add each exam's date and how hard you find it.", "Under each exam, add its own lectures if you have them.", "Press *Plan my exams*. Harder ones get more days.", "Read it through, then press *Use this plan*. Nothing starts until you do."],
     ["Can I plan something that isn't an exam?", "Yes: the gym, a video, a book. Pick *Something else*, say what you want and how long you have, and press *Research and write my plan*."],
-    ["Can it use my lectures?", "Yes. Under *Your lectures*, or under each exam, add PDFs or PowerPoints, or press *Pick from Classroom*. Long and hard ones get more time."],
+    ["Can it use my lectures?", "Yes. Under *Your lectures*, or under each exam, add PDFs, Word files or PowerPoints, or press *Pick from Classroom*. Assignments your teacher attached are there too. Long and hard ones get more time."],
     ["Why do some days get more time?", "Free days get more, and days with classes, to-dos, exams, goals or other plans get less. Keep your *Timetable* and *To do* up to date and it follows from the next day."],
     ["What if a goal and a plan cover the same thing?", "The planner says so in the new plan's chat and asks what you want: keep it in both, only revise it here, or leave it out."],
     ["How do I change a plan?", "Open the plan and tell it in the chat, like “I was sick for two days” or “make it 6 weeks”. It only changes days you haven't started."],

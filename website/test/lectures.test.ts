@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { deflateRawSync, gunzipSync } from "node:zlib";
 import { test } from "node:test";
-import { brief, cleanLectures, lectureDay, inOrder, lecturesAsk, missed, orderOf, outline, readLecture, isPaper, spots, whereIs, type Lecture } from "../lib/lectures.ts";
+import { isAssignment, brief, cleanLectures, lectureDay, inOrder, lecturesAsk, missed, orderOf, outline, readLecture, isPaper, spots, whereIs, type Lecture } from "../lib/lectures.ts";
 import { readWeights } from "../lib/planner.ts";
 
 // The smallest zip that works, with one packed file per name.
@@ -81,4 +81,17 @@ test("it knows which topics a lecture is in", () => {
 test("two exams can both have a Unit 1", () => {
   const l = (exam: string) => ({ name: "Unit 1", pages: 9, words: 90, text: "", exam }), t = (exam_id: string) => ({ topic: "Sets", task: "Read Unit 1", exam_id });
   assert.deepEqual(whereIs([l("1"), l("2")], [t("1"), t("1"), t("2")]), [[0, 1], [2]]);
+});
+
+test("Word files, old and new, and plain text are read", async () => {
+  const old = (await readLecture(new File([gunzipSync(readFileSync(new URL("./old.doc.gz", import.meta.url)))], "DBW Assignment 3.doc"))) as Lecture;
+  assert.equal(old.name, "DBW Assignment 3"); assert.match(old.text, /tables Student & Course.*Roll Name 21 दिल्ली See the manual.*GROUP BY and HAVING/); assert.doesNotMatch(old.text, /HYPERLINK/);
+  const p = (t: string) => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`, body = `${p("Lab &amp; SQL")}<w:p><w:r><w:br w:type="page"/></w:r></w:p><mc:Choice>${p("Box")}</mc:Choice><mc:Fallback>${p("Box")}</mc:Fallback><w:tbl/>`;
+  const l = (await readLecture(new File([zip([["word/document.xml", body], ["word/styles.xml", p("no")]])], "Lab 4.docx"))) as Lecture; assert.deepEqual([l.pages, l.text], [2, "1: Lab & SQL | 2: Box"]);
+  assert.equal(((await readLecture(new File(["a ".repeat(800)], "q.sql"))) as Lecture).pages, 3);
+  assert.match(String(await readLecture(new File([new Uint8Array([0, 255])], "a.zip"))), /can't be|isn't a kind/); assert.match(String(await readLecture(new File(["x"], "bad.doc"))), /couldn't be read/); assert.match(String(await readLecture(new File([zip([["word/document.xml", "<w:p/>"]])], "e.docx"))), /no words/);
+});
+test("assignments are known by their name, and are for solving", () => {
+  assert.deepEqual(["DBW_Assignment-3", "LAB03", "lab no. 5", "HW2", "Lab Sheet 1", "Assignment 2 solutions", "Marks of Assignment 1", "Lecture 4 labels", "Collaborate 5"].map(isAssignment), [true, true, true, true, true, false, false, false, false]);
+  const l = (name: string) => ({ name, pages: 2, words: 9, text: "" }); assert.deepEqual(inOrder([l("Assignment 1"), l("L2 Joins"), l("L1 SQL")]).map((x) => x.name), ["L1 SQL", "L2 Joins", "Assignment 1"]);
 });

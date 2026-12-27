@@ -69,7 +69,7 @@ export function useLectures(form: string, rows?: (n: number[]) => void, had: str
     const mine = list.filter((l) => l.row === row), here = at === row, waits = asking && asking.row === row, other = asking && !waits, late = other ? "Finish the files another exam is waiting for first" : undefined;
     return {
       list: mine, problem: here ? problem : "",
-      button: (words: string) => <label className="files">{reading && here ? (words === "+" ? "…" : "Reading…") : words}<input className="sr" type="file" aria-label="Add lecture files" multiple accept=".pdf,.ppt,.pptx" disabled={reading > 0 || opening} onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; if (files.length) add(files, row); }} /></label>,
+      button: (words: string) => <label className="files">{reading && here ? (words === "+" ? "…" : "Reading…") : words}<input className="sr" type="file" aria-label="Add lecture files" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.sql,text/*" disabled={reading > 0 || opening} onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; if (files.length) add(files, row); }} /></label>,
       drive: (words: string) => keys && <button type="button" className="files" title={late} disabled={opening || reading > 0 || other} onPointerEnter={() => { getReady().catch(() => {}); }} onFocus={() => { getReady().catch(() => {}); }} onClick={() => drive(asked, row)}>{opening && here && !reading ? "Opening…" : words}</button>,
       classroom: (words: string) => keys && <button type="button" className="files" title={late} disabled={opening || reading > 0 || other} onClick={() => showClasses({ row })}>{words}</button>,
       classes: classes && classes.row === row && <Classes most={MOST_LECTURES - had.length - list.length} had={[...had, ...mine.map((l) => l.name)]} close={() => showClasses(undefined)} choose={(ids) => drive(ids, row)} />,
@@ -105,7 +105,7 @@ function Classes({ most, had, close, choose }: { most: number; had: string[]; cl
           {found.map((c) => <details key={`${c.id}${seek && "?"}`} open={Boolean(seek) || has.length === 1}><summary><b>{c.name}</b><small>{seek ? `${c.files.length} of ${c.all}` : c.all}</small></summary>
             <ul>{free(c).length > 1 && <li className="all"><label><input type="checkbox" checked={free(c).every((id) => ticked.includes(id))} disabled={ticked.length >= most && !free(c).some((id) => ticked.includes(id))} onChange={() => all(free(c))} /><span>All {free(c).length}{seek ? " found here" : had.length && free(c).length < c.files.length ? " not added yet" : " files"}</span></label></li>}
               {c.files.map((f) => { const added = had.includes(nameOf(f.title)); return <li key={f.id}><label><input type="checkbox" checked={added || ticked.includes(f.id)} disabled={added || (!ticked.includes(f.id) && ticked.length >= most)} onChange={() => flip(f.id)} /><span>{f.title}<small>{[added && "Already added", f.post !== f.title && f.post, date(f.at)].filter(Boolean).join(" · ")}</small></span></label></li>; })}</ul>
-            {c.other > 0 && <small>{c.other} more can&apos;t be read here: pictures, videos and so on.</small>}
+            {c.other.length > 0 && <details><summary><small>{c.other.length} more can&apos;t be read here</small></summary><small>{c.other.join(", ")}</small></details>}
           </details>)}
           {seek && !found.length && <p>Nothing called that.</p>}
           {!seek && none.length > 0 && <p><small>Nothing to read in {none.map((c) => c.name).join(", ")}.</small></p>}
@@ -120,7 +120,7 @@ export function LectureBox({ files, row }: { files: ReturnType<typeof useLecture
   const { list, problem, button, classroom, drive, chosen, classes } = files.box(row), many = row !== undefined;
   return (
     <fieldset><legend>{many ? "Lectures for this exam (optional)" : "Your lectures (optional)"}</legend>
-      {chosen}<div className="adds">{button(list.length ? "Add more" : "Add PDFs or PowerPoints")}{classroom("Pick from Classroom")}{drive("Google Drive")}</div>{classes}
+      {chosen}<div className="adds">{button(list.length ? "Add more" : "Add PDF, Word or PowerPoint")}{classroom("Pick from Classroom")}{drive("Google Drive")}</div>{classes}
       <input type="hidden" name={many ? `lectures-${row}` : "lectures"} value={JSON.stringify(list)} />
       {problem && <p className="problem" role="alert">{problem}</p>}
       {!many && <LecturesNote />}

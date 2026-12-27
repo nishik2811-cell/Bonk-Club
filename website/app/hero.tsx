@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "@/app/link";
-import { GUIDE, PLACES, type Place } from "./art";
+import { GUIDE, NEWS, PLACES, type Place } from "./art";
 import { Top } from "./top";
 
 // The top of each page: a strip of its painting, with the menu and heading over it. Without "on" it's the guide.
-export function Hero({ on, bare, help = !bare && Boolean(on), children }: { on?: Place; bare?: boolean; help?: boolean; children: React.ReactNode }) {
-  const p = on ? PLACES[on] : GUIDE;
+export function Hero({ on, bare, help = !bare && Boolean(on) && on !== "news", children }: { on?: Place | "news"; bare?: boolean; help?: boolean; children: React.ReactNode }) {
+  const p = on === "news" ? NEWS : on ? PLACES[on] : GUIDE;
   return <div className="hero on-art" data-cursor={p.words}><Image className="art" src={p.src} alt="" fill sizes="(max-width: 760px) 100vw, 60vw" placeholder="blur" priority style={{ objectPosition: p.top }} />{bare ? <span /> : <Top on={on ?? "guide"} />}<div>{children}{help && <Link className="help" href={`/guide?on=${on}`} prefetch={false}>How this works</Link>}</div></div>;
 }
 // Signing in and joining: the pink cloud, with the form on a card.

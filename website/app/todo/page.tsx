@@ -1,12 +1,14 @@
 import Link from "@/app/link";
 import { redirect } from "next/navigation";
 import { Todos } from "../calendar/calendar-ui";
+import { Assignments } from "../classroom";
 import { DayList } from "../day-list";
 import { AimForm, AimTodo } from "../goals/aims";
 import { Hero } from "../hero";
 import { PlanDay, shortDay } from "../planner/parts";
 import { aimsOf } from "@/lib/aims";
 import { entriesOf, repeatsOf, todosOf } from "@/lib/calendar";
+import { homeworkOf } from "@/lib/classroom";
 import { addDays, dayFor } from "@/lib/days";
 import { query } from "@/lib/db";
 import { dayItems } from "@/lib/goals";
@@ -19,7 +21,7 @@ export default async function Page() {
   const person = await me();
   if (!person) redirect("/sign-in");
   const today = dayFor(person), days = Array.from({ length: AHEAD }, (_, i) => addDays(today, i)), last = days[AHEAD - 1];
-  const [list, again, plans, all, items, entries] = await Promise.all([todosOf(query, person.id, today), repeatsOf(query, person.id, days[1], last), activePlans(query, person.id, today), aimsOf(query, person.id, person.id), dayItems(query, person.id, today), entriesOf(query, person.id, person, today, today, last)]);
+  const [list, again, plans, all, items, entries, work] = await Promise.all([todosOf(query, person.id, today), repeatsOf(query, person.id, days[1], last), activePlans(query, person.id, today), aimsOf(query, person.id, person.id), dayItems(query, person.id, today), entriesOf(query, person.id, person, today, today, last), homeworkOf(query, person.id)]);
   const topics = await Promise.all(plans.map((p) => topicsOf(query, p.id))), aims = all.filter((a) => !a.done || a.fresh);
   const todos = [...list, ...again], ticks = items.filter((i) => !i.target_minutes), planned = new Set(plans.flatMap((p) => place(p, today).map((x) => x.day)));
   const shown = days.map((day, i) => ({ day, i, mine: todos.filter((t) => t.day && (i ? t.day === day : t.day <= day)), due: entries.filter((e) => e.day === day && (e.kind === "exam" || e.kind === "homework")) })).filter((d) => d.i < OPEN || d.mine.length || d.due.length || planned.has(d.day));
@@ -44,6 +46,7 @@ export default async function Page() {
           <details><summary>Add a long-term goal</summary><AimForm today={today} /></details>
           <h2 className="big">Short-term</h2>
           <Todos todos={todos.filter((t) => !t.day)} today={today} day="" quick="Add something for any day" />
+          {work.length > 0 && <><h2 className="big">Assignments</h2><Assignments work={work} zone={person.time_zone} all /></>}
           <p className="quiet"><Link href="/planner">{plans.length ? "Your plans" : "Make a plan with AI"}</Link></p>
         </aside>
       </section>

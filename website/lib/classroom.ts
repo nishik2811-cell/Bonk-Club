@@ -4,14 +4,15 @@ import type { Trouble } from "./named.ts";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { Query } from "./db.ts";
 import { place } from "./google.ts";
+import { isAssignment } from "./lectures.ts";
 import { siteUrl } from "./site.ts";
 
-export type Homework = { id: string; course: string; title: string; link: string | null; due: number };
+export type Homework = { id: string; course: string; title: string; link: string | null; due: number | null; posted: number | null };
 export type LinkState = { checked: number | null; expired: boolean; problem: Trouble | null };
 const SCOPES = ["https://www.googleapis.com/auth/classroom.courses.readonly", "https://www.googleapis.com/auth/classroom.coursework.me.readonly"];
-// What teachers post, for picking lectures. Everything else works without these two.
+// What teachers post: lectures to pick, and assignments they gave out as a plain file. Everything else works without these two.
 const POSTED = { courseWorkMaterials: ["courseWorkMaterial", "https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly"], announcements: ["announcements", "https://www.googleapis.com/auth/classroom.announcements.readonly"] } as const;
-const KEEP_LATE_DAYS = 14, CHECK_EVERY = "30 minutes", MOST_PAGES = 5;
+const CHECK_EVERY = "30 minutes", MOST_PAGES = 5;
 const redirectUri = () => `${siteUrl()}/auth/classroom/callback`;
 
 // ---- the key Google gives us is kept encrypted, so a copy of the database alone can't open anyone's Classroom
@@ -76,28 +77,42 @@ export function dueAt(w: any): number | null {
 const HANDED_IN = ["TURNED_IN", "RETURNED"];
 const words = (s: unknown, most: number) => String(s ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, most);
 
-export async function sync(q: Query, me: string, now = Date.now()) {
+// The kinds of posts they let the site read, and the ones in a class.
+const kindsIn = (scope = "") => Object.entries(POSTED).filter(([, [, s]]) => scope.split(" ").includes(s)).map(([path, [list]]) => [path, list]);
+const postsIn = (course: any, kinds: string[][], access: string) => Promise.allSettled(kinds.map(([path, list]) => pages(`courses/${encodeURIComponent(course.id)}/${path}`, {}, list, access)));
+const filesOf = (post: any): any[] => (post.materials ?? []).flatMap((m: any) => (m.driveFile?.driveFile?.id ? [m.driveFile.driveFile] : []));
+const linkTo = (post: any): string | null => (/^https:\/\/classroom\.google\.com\//.test(post.alternateLink) ? post.alternateLink : null);
+const dayOf = (post: any) => Date.parse(post.creationTime ?? post.updateTime) || 0;
+// Some teachers post an assignment as material or an announcement, so Classroom itself has nothing to hand in for it.
+// Going by the names: a post called "Lab 3" is one, and otherwise each file in it that is. "given": files that belong to real assignments.
+function asWork(post: any, given: Set<string>) {
+  const files = filesOf(post), mine = files.filter((f) => !given.has(f.id) && isAssignment(String(f.title))), whole = isAssignment(String(post.title ?? "")) && !files.some((f) => given.has(f.id));
+  return whole ? [{ id: `${POST}${post.id}`, title: words(post.title, 160) }] : mine.map((f) => ({ id: `${POST}${post.id}-${f.id}`, title: words(f.title, 160).replace(KINDS, "") }));
+}
+const POST = "post-", KINDS = /\.[a-z]\w{0,4}$/i;
+export const isPost = (w: Homework) => w.id.includes(`/${POST}`); // nothing at Google says when it's done
+
+export async function sync(q: Query, me: string) {
   const [row] = await q<{ token: string }>("update classroom set checked_at = now() where user_id = $1 and not expired returning token", [me]);
   if (!row) return;
   try {
-    const { access_token } = await token({ grant_type: "refresh_token", refresh_token: unseal(row.token) });
+    const { access_token, scope } = await token({ grant_type: "refresh_token", refresh_token: unseal(row.token) }), kinds = kindsIn(scope);
     const courses = await pages("courses", { studentId: "me", courseStates: "ACTIVE" }, "courses", access_token);
     const got = await Promise.allSettled(courses.map(async (c) => {
       const at = `courses/${encodeURIComponent(c.id)}/courseWork`;
-      const [work, mine] = await Promise.all([pages(at, { orderBy: "dueDate desc" }, "courseWork", access_token), pages(`${at}/-/studentSubmissions`, { userId: "me" }, "studentSubmissions", access_token)]);
+      const [work, mine, lists] = await Promise.all([pages(at, { orderBy: "dueDate desc" }, "courseWork", access_token), pages(`${at}/-/studentSubmissions`, { userId: "me" }, "studentSubmissions", access_token), postsIn(c, kinds, access_token)]);
       const done = new Set(mine.filter((s) => HANDED_IN.includes(s.state)).map((s) => s.courseWorkId));
-      return work.flatMap((w) => {
-        const due = dueAt(w);
-        return !due || done.has(w.id) || due < now - KEEP_LATE_DAYS * 864e5 ? [] : [{ course_id: String(c.id), id: String(w.id), course: words(c.name, 80), title: words(w.title, 160) || "Untitled",
-          link: /^https:\/\/classroom\.google\.com\//.test(w.alternateLink) ? w.alternateLink : null, due_at: new Date(due).toISOString() }];
-      });
+      const given = new Set<string>(work.flatMap(filesOf).map((f) => f.id)), row = (p: any, id: string, title: string, due: number | null) => ({ course_id: String(c.id), id, course: words(c.name, 80), title: title || "Untitled", link: linkTo(p), due_at: due && new Date(due).toISOString(), posted_at: dayOf(p) ? new Date(dayOf(p)).toISOString() : null });
+      const open = work.flatMap((w) => (done.has(w.id) ? [] : [row(w, String(w.id), words(w.title, 160), dueAt(w))])); // however late: it leaves when it's handed in or hidden
+      const posted = lists.flatMap((l) => (l.status === "fulfilled" ? l.value : [])).flatMap((p) => asWork(p, given).map((x) => row(p, x.id, x.title, null)));
+      return { rows: [...open, ...posted], half: lists.some((l) => l.status === "rejected") };
     }));
     const failed = courses.filter((_, i) => got[i].status === "rejected").map((c) => String(c.id)); // these keep what was there
     if (failed.length) console.error(`[classroom] ${failed.length} of ${courses.length} classes couldn't be read`);
-    const rows = got.flatMap((g) => (g.status === "fulfilled" ? g.value : []));
-    await q("delete from homework where user_id = $1 and course_id <> all($2::text[]) and (course_id, id) not in (select r.course_id, r.id from json_to_recordset($3::text::json) as r(course_id text, id text))", [me, failed, JSON.stringify(rows)]);
-    await q(`insert into homework (user_id, course_id, id, course, title, link, due_at) select c.user_id, r.* from classroom c, json_to_recordset($2::text::json) as r(course_id text, id text, course text, title text, link text, due_at timestamptz) where c.user_id = $1
-      on conflict (user_id, course_id, id) do update set course = excluded.course, title = excluded.title, link = excluded.link, due_at = excluded.due_at`, [me, JSON.stringify(rows)]);
+    const rows = got.flatMap((g) => (g.status === "fulfilled" ? g.value.rows : [])), half = courses.filter((_, i) => { const g = got[i]; return g.status === "fulfilled" && g.value.half; }).map((c) => String(c.id)); // here only the posts keep what was there
+    await q("delete from homework where user_id = $1 and course_id <> all($2::text[]) and not (course_id = any($4::text[]) and id like '${POST}%') and (course_id, id) not in (select r.course_id, r.id from json_to_recordset($3::text::json) as r(course_id text, id text))", [me, failed, JSON.stringify(rows), half]);
+    await q(`insert into homework (user_id, course_id, id, course, title, link, due_at, posted_at) select c.user_id, r.* from classroom c, json_to_recordset($2::text::json) as r(course_id text, id text, course text, title text, link text, due_at timestamptz, posted_at timestamptz) where c.user_id = $1
+      on conflict (user_id, course_id, id) do update set course = excluded.course, title = excluded.title, link = excluded.link, due_at = excluded.due_at, posted_at = excluded.posted_at, hidden = homework.hidden and homework.due_at is not distinct from excluded.due_at`, [me, JSON.stringify(rows)]);
     await q("update classroom set problem = null where user_id = $1 and problem is not null", [me]);
   } catch (e) {
     if (e instanceof Expired) await q("update classroom set expired = true where user_id = $1", [me]);
@@ -105,28 +120,29 @@ export async function sync(q: Query, me: string, now = Date.now()) {
   }
 }
 
-// ---- the files teachers posted, class by class, newest first. Read when someone asks to see them, and not kept.
+// ---- the files teachers posted or attached to an assignment, class by class, newest first. Read when someone asks to see them, and not kept.
 export type PostedFile = { id: string; title: string; post: string; at: number };
-export type PostedClass = { id: string; name: string; files: PostedFile[]; other: number; failed: boolean };
-const KINDS = /\.(\w{2,5})$/, READABLE = /^https:\/\/docs\.google\.com\/(a\/[^/]+\/)?(presentation|document)\//;
+export type PostedClass = { id: string; name: string; files: PostedFile[]; other: string[]; failed: boolean };
+// What can't be read: pictures, films, sound, zips and what only its own program opens. Anything else is worth a try.
+const CANT = /\.(jpe?g|png|gif|webp|heic|bmp|svg|mp4|mov|mkv|avi|webm|m4v|mp3|m4a|wav|zip|rar|7z|t?gz|tar|xlsx?|od[tsp]|exe|msi|apk|jar|iso|pkt|psd|db|sqlite3?|dmp|mdf|mwb|vsdx?|drawio|fig)$/i, FORM = /^https:\/\/docs\.google\.com\/(a\/[^/]+\/)?(forms|drawings)\//;
 export async function posted(q: Query, me: string): Promise<PostedClass[] | "connect" | "again" | Trouble> {
   const [row] = await q<{ token: string; expired: boolean }>("select token, expired from classroom where user_id = $1", [me]);
   if (!row) return "connect";
   if (row.expired) return "again";
   try {
-    const { access_token, scope = "" } = await token({ grant_type: "refresh_token", refresh_token: unseal(row.token) });
-    const kinds = Object.entries(POSTED).filter(([, [, s]]) => scope.split(" ").includes(s));
+    const { access_token, scope } = await token({ grant_type: "refresh_token", refresh_token: unseal(row.token) });
+    const kinds = kindsIn(scope);
     if (!kinds.length) return "again"; // connected before this existed, or the boxes weren't ticked
     const courses = await pages("courses", { studentId: "me", courseStates: "ACTIVE" }, "courses", access_token);
     const classes = await Promise.all(courses.map(async (c): Promise<PostedClass> => {
-      const got = await Promise.allSettled(kinds.map(([path, [list]]) => pages(`courses/${encodeURIComponent(c.id)}/${path}`, {}, list, access_token))), files = new Map<string, PostedFile>(), other = new Set<string>();
-      for (const p of got.flatMap((g) => (g.status === "fulfilled" ? g.value : []))) for (const m of p.materials ?? []) {
-        const f = m.driveFile?.driveFile, title = words(f?.title, 160), end = KINDS.exec(title)?.[1].toLowerCase(), at = Date.parse(p.creationTime ?? p.updateTime) || 0;
-        if (!f?.id || !title) continue;
-        if (!READABLE.test(f.alternateLink) && end && !["pdf", "ppt", "pptx"].includes(end)) other.add(f.id); // pictures, videos and so on
+      const got = await postsIn(c, [...kinds, ["courseWork", "courseWork"]], access_token), files = new Map<string, PostedFile>(), other = new Map<string, string>();
+      for (const p of got.flatMap((g) => (g.status === "fulfilled" ? g.value : []))) for (const f of filesOf(p)) {
+        const title = words(f.title, 160), at = dayOf(p);
+        if (!title) continue;
+        if (CANT.test(title) || FORM.test(f.alternateLink)) other.set(f.id, title);
         else if (!(files.get(f.id)?.at! >= at)) files.set(f.id, { id: String(f.id), title, post: words(p.title ?? p.text, 90), at });
       }
-      return { id: String(c.id), name: words(c.name, 80), files: [...files.values()].sort((a, b) => b.at - a.at), other: other.size, failed: got.some((g) => g.status === "rejected") };
+      return { id: String(c.id), name: words(c.name, 80), files: [...files.values()].sort((a, b) => b.at - a.at), other: [...other.values()], failed: got.some((g) => g.status === "rejected") };
     }));
     return classes.sort((a, b) => (b.files[0]?.at ?? 0) - (a.files[0]?.at ?? 0));
   } catch (e) {
@@ -158,8 +174,9 @@ export async function disconnect(q: Query, me: string) {
 }
 export const linkOf = async (q: Query, me: string): Promise<LinkState | undefined> => (await q<LinkState>("select (extract(epoch from checked_at) * 1000)::float8 as checked, expired, problem from classroom where user_id = $1", [me]))[0];
 export const isStale = async (q: Query, me: string) => (await q(`select 1 from classroom where user_id = $1 and not expired and (checked_at is null or checked_at < now() - interval '${CHECK_EVERY}')`, [me])).length > 0;
-export const homeworkOf = (q: Query, me: string) => q<Homework>("select course_id || '/' || id as id, course, title, link, (extract(epoch from due_at) * 1000)::float8 as due from homework where user_id = $1 and not hidden order by due_at, title", [me]);
+export const homeworkOf = (q: Query, me: string) => q<Homework>("select course_id || '/' || id as id, course, title, link, (extract(epoch from due_at) * 1000)::float8 as due, (extract(epoch from posted_at) * 1000)::float8 as posted from homework where user_id = $1 and not hidden order by due_at, posted_at desc, title", [me]);
 export const hideWork = (q: Query, me: string, id: string) => q("update homework set hidden = true where user_id = $1 and course_id || '/' || id = $2", [me, id]);
+export const hideAll = (q: Query, me: string, late: boolean) => q(`update homework set hidden = true where user_id = $1 and ${late ? "due_at < now()" : "due_at is null"}`, [me]);
 export const showWork = (q: Query, me: string) => q("update homework set hidden = false where user_id = $1", [me]);
 export const hiddenWork = async (q: Query, me: string) => (await q<{ n: number }>("select count(*)::int as n from homework where user_id = $1 and hidden", [me]))[0].n;
 

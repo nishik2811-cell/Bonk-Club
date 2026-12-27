@@ -22,3 +22,8 @@ test("a file that can't be opened says why, and isn't downloaded", async () => {
 test("files allowed before aren't asked for again", async () => {
   globalThis.fetch = (async (url: any) => new Response("{}", { status: /files\/(a|c)\?/.test(String(url)) ? 200 : 404 })) as any; assert.deepEqual(await allowed(["a", "b", "c"], "t"), ["a", "c"]);
 });
+test("a Word file keeps its own kind, also when Google calls it a document", async () => {
+  const name = async (about: object) => { drive(about); return ((await openFile({ id: "a" }, "t")) as File).name; };
+  assert.equal(await name({ name: "Lab 4.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), "Lab 4.docx"); assert.equal(await name({ name: "Lab 4", mimeType: "application/msword" }), "Lab 4.doc");
+  assert.equal(await name({ name: "q.sql", mimeType: "application/octet-stream" }), "q.sql"); assert.equal(await name({ name: "Lab 4.docx", mimeType: "application/vnd.google-apps.document" }), "Lab 4.docx.pdf");
+});

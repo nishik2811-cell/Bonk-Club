@@ -3,7 +3,8 @@
 import { MOST_FILE, MOST_LECTURES } from "./lectures.ts";
 export type DriveKeys = { client: string; key: string } | null;
 const API = "https://www.googleapis.com/drive/v3/files/";
-const PDF = "application/pdf", PPT = "application/vnd.ms-powerpoint", PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation", SLIDES = "application/vnd.google-apps.presentation", DOC = "application/vnd.google-apps.document";
+const PDF = "application/pdf", PPT = "application/vnd.ms-powerpoint", PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation", SLIDES = "application/vnd.google-apps.presentation", DOC = "application/vnd.google-apps.document", SHEET = "application/vnd.google-apps.spreadsheet";
+const ENDS: Record<string, string> = { [PDF]: ".pdf", [PPT]: ".ppt", [PPTX]: ".pptx", "application/msword": ".doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx" };
 const g = () => (globalThis as any).google, once = new Map<string, Promise<void>>();
 const script = (src: string) => {
   if (!once.has(src)) once.set(src, new Promise<void>((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = () => ok(); s.onerror = () => { once.delete(src); s.remove(); no(new Error("Google didn't load")); }; document.head.append(s); }));
@@ -17,26 +18,26 @@ let key: DriveKey | undefined;
 export const keep = (k: DriveKey) => { key = k; };
 export const signedIn = () => Boolean(key && key.until > Date.now());
 const pick = ({ client, key }: NonNullable<DriveKeys>, access: string, only?: string[]) => new Promise<{ id: string; resourceKey?: string }[]>((ok) => {
-  const p = g().picker, view = (mine?: boolean) => { const v = new p.DocsView(p.ViewId.DOCS).setMimeTypes([PDF, PPTX, PPT, SLIDES, DOC].join(",")).setMode(p.DocsViewMode.LIST); return mine === undefined ? v : v.setOwnedByMe(mine).setLabel("Shared with me"); };
+  const p = g().picker, view = (mine?: boolean) => { const v = new p.DocsView(p.ViewId.DOCS).setMimeTypes([...Object.keys(ENDS), SLIDES, DOC, SHEET, "text/plain"].join(",")).setMode(p.DocsViewMode.LIST); return mine === undefined ? v : v.setOwnedByMe(mine).setLabel("Shared with me"); };
   const build = new p.PickerBuilder().setAppId(client.split("-")[0]).setDeveloperKey(key).setOAuthToken(access).setOrigin(location.origin).setTitle(only ? "Pick these, then Select" : "Pick your lectures").setSize(1051, 650) // the app's number is the start of its client id
     .enableFeature(p.Feature.MULTISELECT_ENABLED).setMaxItems(MOST_LECTURES)
     .setCallback((r: any) => { if (r.action === p.Action.PICKED) ok(r.docs ?? []); else if (r.action === p.Action.CANCEL) ok([]); });
   (only ? build.addView(new p.DocsView(p.ViewId.DOCS).setFileIds(only.join(",")).setMode(p.DocsViewMode.LIST)) : build.addView(view()).addView(view(false))).build().setVisible(true);
 });
 
-// One picked file, or what's wrong with it. Google's own slides and documents come as a PDF.
+// One picked file, or what's wrong with it. Google's own slides, documents and sheets come as a PDF.
 export async function openFile(doc: { id: string; resourceKey?: string }, access: string): Promise<File | string> {
   const at = API + encodeURIComponent(doc.id), headers: Record<string, string> = { Authorization: `Bearer ${access}`, ...(doc.resourceKey ? { "X-Goog-Drive-Resource-Keys": `${doc.id}/${doc.resourceKey}` } : {}) };
   let name = "That file";
   try {
     const about = await fetch(`${at}?fields=name,mimeType,size,createdTime,capabilities/canDownload&supportsAllDrives=true`, { headers });
     if (!about.ok) { console.error("Drive answered", about.status); return "Google wouldn't open one of those files. Download it and add it here instead."; }
-    const f = await about.json(), own = f.mimeType === SLIDES || f.mimeType === DOC; name = String(f.name);
+    const f = await about.json(), own = [SLIDES, DOC, SHEET].includes(f.mimeType); name = String(f.name);
     if (f.capabilities?.canDownload === false) return `Whoever shared ${name} has turned off downloading, so it can't be read here.`;
     if (Number(f.size) > MOST_FILE) return `${name} is too big.`;
     const r = await fetch(own ? `${at}/export?mimeType=${encodeURIComponent(PDF)}` : `${at}?alt=media&supportsAllDrives=true`, { headers });
     if (!r.ok) { console.error("Drive answered", r.status); return `Google wouldn't open ${name}. Download it and add it here instead.`; }
-    const end = f.mimeType === PPTX ? ".pptx" : f.mimeType === PPT ? ".ppt" : ".pdf";
+    const end = own ? ".pdf" : ENDS[f.mimeType] ?? (/\.\w+$/.test(name) ? "" : ".pdf");
     return new File([await r.blob()], name.toLowerCase().endsWith(end) ? name : name + end, { lastModified: Date.parse(f.createdTime) || 0 }); // when it was uploaded
   } catch { return `${name} didn't arrive. Check your internet and try again.`; }
 }

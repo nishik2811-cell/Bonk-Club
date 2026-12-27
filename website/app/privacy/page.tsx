@@ -36,7 +36,7 @@ export default function Privacy() {
         <h2>If you use Google</h2>
         <ul>
           <li>Signing in gives {APP} your name, your email address and an ID number for your Google account.</li>
-          <li>Connecting Google Classroom is optional and read-only. It reads your classes, your coursework and whether you've handed it in, only to show you what's due. If you allow it, it also reads what your teachers posted, so you can pick lectures by class. That list is only shown to you and isn't kept.</li>
+          <li>Connecting Google Classroom is optional and read-only. It reads your classes, your coursework and whether you've handed it in, only to show you what's due and the files that came with it. If you allow it, it also reads what your teachers posted, to find assignments given out as a file and so you can pick lectures by class. Only you see any of it. The names of work you haven't handed in are kept, and the list of files isn't.</li>
           <li>It keeps the class, title, link and due date of work that's still open, and an encrypted key to check for more. Other members can't see any of it.</li>
           <li>Adding a lecture from Google Drive is optional. You pick the files in Google's own list, and {APP} can only open those. They're read on your device, like any lecture you add to the planner. Google's key for them goes to your browser, works for an hour and isn't saved in the database.</li>
           <li>What comes from Google is never used for ads or sold. The AI planner gets none of it, except the lectures you pick yourself: their names, their length and the words on their pages.</li>

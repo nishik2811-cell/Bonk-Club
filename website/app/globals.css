@@ -125,7 +125,7 @@ a { color: inherit; text-underline-offset: 3px; }
 
 header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 nav { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; }
-nav[aria-label="Pages"] { flex-wrap: wrap; row-gap: 0; } @media (min-width: 761px) and (max-width: 1430px) { nav[aria-label="Pages"] { column-gap: 13px; } } /* a menu that scrolls sideways hid its last pages in a mid-size window */
+nav[aria-label="Pages"] { flex-wrap: wrap; row-gap: 0; } @media (min-width: 761px) and (max-width: 1560px) { nav[aria-label="Pages"] { column-gap: 13px; } } /* a menu that scrolls sideways hid its last pages in a mid-size window */
 nav a { padding: 6px 0; font: 500 12px var(--mono), monospace; text-transform: uppercase; text-decoration: none; color: var(--soft); }
 nav a { white-space: nowrap; }
 nav a:hover, nav a[aria-current] { color: var(--ink); }
@@ -136,6 +136,7 @@ nav a[aria-current], nav a:has(.going) { text-decoration: underline; text-underl
 .soon i { position: absolute; z-index: 1; left: 32px; bottom: 34px; width: min(46%, 340px); height: 44px; border-radius: 10px; background: #ffffff38; animation: soft .25s .12s both; }
 .hero:has(> .soon) > div, main:has(.soon) .page > * { visibility: hidden; } body:has(.soon) .page { opacity: 1; animation: soft .25s .12s both; --bar: linear-gradient(color-mix(in srgb, var(--line) 55%, transparent) 0 0); background: var(--bar) 0 34px / 38% 14px, var(--bar) 0 76px / 82% 10px, var(--bar) 0 102px / 64% 10px, var(--bar) 0 158px / 30% 14px, var(--bar) 0 200px / 74% 10px; background-repeat: no-repeat; }
 @keyframes soft { from { opacity: 0; } } @media (max-width: 760px) { .soon i { left: 20px; } }
+.bell { flex: none !important; align-self: flex-start; overflow: visible; } .bell a { position: relative; display: block; padding: 2px 4px; line-height: 0; } .bell i { position: absolute; left: 14px; top: -5px; margin: 0; line-height: 14px; } .news a { display: block; text-decoration: none; } .news a:hover { text-decoration: underline; }
 nav i { margin-left: 5px; padding: 1px 5px; border-radius: 9px; background: var(--hot); color: #1a0902; font-style: normal; font-weight: 700; }
 .soft { color: var(--soft); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -512,6 +513,7 @@ legend { padding: 0; margin-bottom: 8px; font: 500 12px/1.4 var(--mono), monospa
 /* Google Classroom. */
 .connect { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 40px; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } .connect > div { flex: 1 1 260px; } .connect small { display: block; }
 fieldset .connect, .chat .connect { margin: 0 0 12px; } /* between the other boxes of a form */
+details > .quiet:has(+ .homework) { margin: 8px 0 14px; } .hide-all { display: flex; margin: 4px 0 12px; }
 .homework li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; } .homework li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .homework small { display: block; font-weight: 400; } .homework li > span { flex: none; font-size: 14px; } .homework .late > span { color: var(--alert); }
 .linked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 10px; } .linked button, .linked a { flex: none; white-space: nowrap; } form:not(.linked) + .linked { margin-top: 28px; }
 

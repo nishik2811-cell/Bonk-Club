@@ -13,6 +13,7 @@ export async function checkClassroom() {
   revalidatePath("/", "layout");
 }
 export async function hideWork(id: string) { await classroom.hideWork(query, (await who()).id, String(id).slice(0, 200)); revalidatePath("/", "layout"); }
+export async function hideAll(late: boolean) { await classroom.hideAll(query, (await who()).id, late === true); revalidatePath("/", "layout"); }
 export async function showWork() { await classroom.showWork(query, (await who()).id); revalidatePath("/", "layout"); }
 export async function postedLectures() { return classroom.posted(query, (await who()).id); }
 // The key Google just gave for their Drive, handed to their browser once.
