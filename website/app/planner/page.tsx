@@ -6,7 +6,7 @@ import { ExamPlanForm } from "../calendar/calendar-ui";
 import { Linked } from "./linked";
 import { Accept, Chat, Choose, OtherPlans, PlanForm, RemovePlan, TakeIn, Waiting, Ways, type Start } from "./planner-ui";
 import { aimsOf } from "@/lib/aims";
-import { addDays, dayFor, daysText, minutesText } from "@/lib/days";
+import { addDays, dayFor, daysText, hourText, minutesText } from "@/lib/days";
 import { query } from "@/lib/db";
 import { activePlans, asIf, begins, examDays, MOST_PLANS, MOST_TRIMS, newPlan, pace, plansLeft, topicsOf, ways, type Plan } from "@/lib/plan";
 import { aiReady, examsAhead } from "@/lib/planner";
@@ -66,7 +66,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
         {aiReady() && <Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first={`Does this look right? Tell me what to change: longer or shorter, other days, less time, or something you already know. ${plan.lectures.length ? "Add another lecture with +." : "There are no lectures in this plan. Add yours with + and I'll write it again from them."}`} said={said} busy={plan.trimming} hint="Make it 6 weeks" others={rest} />}
         <NextDays plan={plan} today={today} />
         {others}
-        <Accept wait={plan.trimming} start={begins(plan, today)} today={today} />
+        <Accept wait={plan.trimming} start={begins(plan, today)} today={today} newDay={hourText(person.day_ends)} />
         <h2 className="tag soft">Day by day</h2>
         <Topics plan={plan} topics={topics} today={today} />
         <h2 className="tag soft">Where it comes from</h2>

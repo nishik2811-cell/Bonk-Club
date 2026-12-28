@@ -2,7 +2,7 @@
 import type { Query } from "./db.ts";
 import { aimsOf } from "./aims.ts";
 import { homeworkOf } from "./classroom.ts";
-import { addDays, dayFor, daysOf, EVERY_DAY, isDate, isSpan, REMINDERS, weekday, zoneOf, type Local } from "./days.ts";
+import { addDays, dayFor, daysOf, EVERY_DAY, isDate, isLate, isSpan, REMINDERS, timeOf, weekday, zoneOf, type Local } from "./days.ts";
 import { cleanColor, named, type Color } from "./named.ts";
 import { activePlans, onCalendar, place, plain, rearrange, topicsOf } from "./plan.ts";
 
@@ -10,7 +10,7 @@ export type Feel = 1 | 2 | 3; // easy, okay, hard
 export type ExamInput = { subject: string; day: string; at: string | null; feel: Feel; parts: string; color: Color };
 export type Exam = ExamInput & { id: string; planned: boolean };
 // days: the weekdays it comes back on, 0 for once. One on several days in a row is every day "until" the last, so each has its own tick.
-export type Todo = { id: string; title: string; day: string | null; done: boolean; color: Color; days: number; from: string | null; until: string | null; at: string | null; remind: number | null };
+export type Todo = { id: string; title: string; day: string | null; done: boolean; color: Color; days: number; from: string | null; until: string | null; at: string | null; remind: number | null; night: boolean }; // night: after midnight, before their day is over
 export type When = { until?: string; at?: string; remind?: string };
 export type Entry = { day: string; kind: "exam" | "todo" | "homework" | "aim" | "plan"; id: string; title: string; note: string; color?: Color; link?: string | null; done?: boolean; repeats?: boolean };
 export const MOST_EXAMS = 30, MOST_TODOS = 100;
@@ -42,8 +42,8 @@ export async function removeExam(q: Query, me: string, today: string, id: string
 }
 
 // Every time a repeating one comes up from $2 to $3.
-const MORE = "color, days, day::text as from, until::text, to_char(at, 'HH24:MI') as at, remind", ONCE = `select id::text, title, day::text, done_on is not null as done, ${MORE} from todos where user_id = $1 and days = 0`;
-const TIMES = `select t.id::text, t.title, d::date::text as day, exists (select 1 from todo_ticks k where k.todo_id = t.id and k.day = d::date) as done, t.color, t.days, t.day::text as from, t.until::text, to_char(t.at, 'HH24:MI') as at, t.remind
+const MORE = "color, days, day::text as from, until::text, to_char(at, 'HH24:MI') as at, remind, coalesce(extract(hour from at) < (select day_ends from users where id = $1), false) as night", ONCE = `select id::text, title, day::text, done_on is not null as done, ${MORE} from todos where user_id = $1 and days = 0`;
+const TIMES = `select t.id::text, t.title, d::date::text as day, exists (select 1 from todo_ticks k where k.todo_id = t.id and k.day = d::date) as done, t.color, t.days, t.day::text as from, t.until::text, to_char(t.at, 'HH24:MI') as at, t.remind, coalesce(extract(hour from t.at) < (select day_ends from users where id = $1), false) as night
   from todos t cross join generate_series(greatest(t.day, $2::date)::timestamp, least(t.until, $3::date)::timestamp, '1 day') d where t.user_id = $1 and not exists (select 1 from todo_ticks k where k.todo_id = t.id and k.day = d::date and k.skipped) and t.days & (1 << (extract(isodow from d)::int - 1)) > 0`;
 export const repeatsOf = (q: Query, me: string, from: string, to: string) => q<Todo>(`${TIMES} order by d, t.id`, [me, from, to]);
 // What's still to do and what was ticked off today. With a day, also everything on that day, done or not.
@@ -51,8 +51,9 @@ export async function todosOf(q: Query, me: string, today: string, day?: string)
   const [once, again] = await Promise.all([q<Todo>(`${ONCE} and (done_on is null or done_on = $2::date or day = $3::date) order by day nulls last, at nulls last, id`, [me, today, day ?? null]), q<Todo>(`${TIMES} order by t.id`, [me, day ?? today, day ?? today])]);
   return byTime([...again, ...once]);
 }
-// Whatever has a time goes by it, after what doesn't.
-export const byTime = <T extends { at: string | null }>(all: T[]) => [...all].sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
+// Whatever has a time goes by it, after what doesn't. 1am comes last: it's the night of that day.
+const order = (t: { at: string | null; night: boolean }) => t.at && Number(t.night) + t.at || "";
+export const byTime = <T extends { at: string | null; night: boolean }>(all: T[]) => [...all].sort((a, b) => order(a).localeCompare(order(b)));
 // What they had to do on days that are over. One done early is on the day it was done.
 export async function pastTodos(q: Query, me: string, from: string, to: string) {
   const [once, again] = await Promise.all([q<Todo & { on: string }>(`select x.*, least(x.day::date, x.ticked)::text as on from (${ONCE.replace(" from todos", ", done_on as ticked from todos")}) x where least(x.day::date, x.ticked) between $2::date and $3::date order by x.id::bigint`, [me, from, to]), repeatsOf(q, me, from, to)]);
@@ -125,8 +126,8 @@ export async function entriesOf(q: Query, me: string, zone: Local, today: string
   const time = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: zoneOf(zone), hour: "2-digit", minute: "2-digit" }).format(t), topics = await Promise.all(plans.map((p) => topicsOf(q, p.id)));
   const all: Entry[] = [
     ...exams.map((e) => ({ day: e.day, kind: "exam" as const, id: e.id, title: e.subject, color: e.color, note: [e.at, FEELS[e.feel]].filter(Boolean).join(" · ") })),
-    ...homework.flatMap((h) => (h.due === null ? [] : [{ day: dayFor(zone, new Date(h.due)), kind: "homework" as const, id: h.id, title: h.title, note: `${h.course} · ${time(h.due)}`, link: h.link }])),
-    ...byTime([...again, ...todos]).map((t) => ({ day: t.day!, kind: "todo" as const, id: t.id, title: t.title, note: t.days || t.at ? ["To do", t.at, daysOf(t)].filter(Boolean).join(" · ") : "", color: t.color, done: t.done, repeats: t.days > 0 })),
+    ...homework.flatMap((h) => (h.due === null ? [] : [{ day: dayFor(zone, new Date(h.due)), kind: "homework" as const, id: h.id, title: h.title, note: `${h.course} · ${typeof zone !== "string" && isLate(zone, new Date(h.due)) ? timeOf({ day: dayFor(zone, new Date(h.due)), at: time(h.due), night: true }) : time(h.due)}`, link: h.link }])),
+    ...byTime([...again, ...todos]).map((t) => ({ day: t.day!, kind: "todo" as const, id: t.id, title: t.title, note: t.days || t.at ? ["To do", timeOf(t), daysOf(t)].filter(Boolean).join(" · ") : "", color: t.color, done: t.done, repeats: t.days > 0 })),
     ...aims.filter((a) => !a.done).map((a) => ({ day: a.ends_on, kind: "aim" as const, id: a.id, title: a.title, note: "Long-term goal", link: "/goals" })),
     ...plans.flatMap((plan, n) => { // only what they asked the planner to put here
       const seen = new Set<string>();

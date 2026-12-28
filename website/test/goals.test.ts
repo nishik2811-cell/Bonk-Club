@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { localDb, type Query } from "../lib/db.ts";
-import { addDays, dayFor, daysText, minutesText, weekday } from "../lib/days.ts";
+import { addDays, dayFor, daysText, isLate, minutesText, untilText, weekday } from "../lib/days.ts";
 import * as g from "../lib/goals.ts";
 import { personFor, startLogin, removePerson } from "../lib/auth.ts";
 
@@ -25,6 +25,11 @@ test("days end at 4am local time", () => {
   assert.deepEqual([daysText(127), daysText(31), daysText(0b10101), minutesText(120), minutesText(95), minutesText(45)], ["Every day", "Weekdays", "Mon, Wed, Fri", "2h", "1h\u00a035\u00a0min", "45\u00a0min"]);
 });
 
+test("past midnight it's still the day before, until the hour they chose", () => {
+  const at = (day_ends: number, hour: string) => isLate({ time_zone: "UTC", day_ends }, new Date(`2026-12-26T${hour}Z`));
+  assert.deepEqual([4, 0].map((day_ends) => untilText({ time_zone: "UTC", day_ends }, new Date("2026-12-26T01:00Z"))), ["4am on Sat, Dec 26", "midnight"]);
+  assert.deepEqual([at(4, "00:00:00"), at(4, "03:59:59"), at(4, "04:00:00"), at(4, "23:59:00"), at(0, "00:00:00"), at(6, "05:00:00")], [true, true, false, false, false, true]);
+});
 test("a new goal starts today, only on its days", async () => {
   const u = await person();
   await g.addGoal(q, u, FRI, { ...gym, days: 1 << 4 });

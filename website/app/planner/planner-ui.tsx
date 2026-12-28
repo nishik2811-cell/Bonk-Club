@@ -83,11 +83,11 @@ export function OtherPlans({ plan, goal, all, wait }: { plan: string; goal: stri
     </section>
   );
 }
-export function Accept({ wait, start, today }: { wait: boolean; start: string; today: string }) {
+export function Accept({ wait, start, today, newDay }: { wait: boolean; start: string; today: string; newDay: string }) {
   const [state, act, busy] = useActionState(usePlan, undefined);
   return (
     <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => act(f)); }} className="goal-form">
-      <label><span>First day</span><input key={start} name="start" type="date" required min={today} defaultValue={start} /></label>
+      <label><span>First day</span><input key={start} name="start" type="date" required min={today} defaultValue={start} /><small>It begins at {newDay} that day, when your new day starts.</small></label>
       <SeesField />
       {state?.error && <p className="problem" role="alert">{state.error}</p>}
       <button disabled={busy || wait}>{busy ? "Starting…" : wait ? "Changing it first…" : "Use this plan"}</button>

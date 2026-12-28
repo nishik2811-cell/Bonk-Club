@@ -7,7 +7,7 @@ import { addTodo, makeExamPlan, paintTodo, removeExam, removeTodo, saveExam, sav
 import { Mark } from "../day-list";
 import { shortDay } from "../planner/parts";
 import type { Exam, Todo } from "@/lib/calendar";
-import { daysOf, daysText, EVERY_DAY, isSpan, REMINDERS, weekday, WEEKDAYS } from "@/lib/days";
+import { daysOf, daysText, EVERY_DAY, isSpan, REMINDERS, timeOf, weekday, WEEKDAYS } from "@/lib/days";
 import { COLORS } from "@/lib/named";
 
 const FEELS = [[3, "Hard"], [2, "Okay"], [1, "Easy"]] as const;
@@ -99,7 +99,7 @@ function TodoRow({ todo, today, day }: { todo: Todo; today: string; day?: string
   const [done, show] = useOptimistic(todo.done), [color, paint] = useOptimistic(todo.color), [problem, setProblem] = useState(false), [open, set] = useState<"edit" | "delete">();
   const late = !done && !todo.days && todo.day !== null && todo.day < today && todo.day !== day;
   const save = (what: () => Promise<void>) => startTransition(async () => { setProblem(!(await what().then(() => true, () => false))); });
-  const when = [late ? `Was for ${shortDay(todo.day!)}` : todo.days ? daysOf(todo) : todo.day && todo.day !== (day ?? today) && shortDay(todo.day), todo.at, todo.remind !== null && `Reminder ${REMINDERS.find(([m]) => m === todo.remind)?.[1].toLowerCase()}`].filter(Boolean).join(" · ");
+  const when = [late ? `Was for ${shortDay(todo.day!)}` : todo.days ? daysOf(todo) : todo.day && todo.day !== (day ?? today) && shortDay(todo.day), timeOf(todo), todo.remind !== null && `Reminder ${REMINDERS.find(([m]) => m === todo.remind)?.[1].toLowerCase()}`].filter(Boolean).join(" · ");
   return (
     <li className={done ? "done" : undefined}>
       <div className="tick-row"><button type="button" className="row" role="checkbox" aria-checked={done} data-cursor={done ? "UNDO" : "TICK IT OFF"} onClick={() => startTransition(async () => { show(!done); setProblem(!(await tickTodo(todo.id, !done, todo.day).then(() => true, () => false))); })}><Mark done={done} /><span>{todo.title}{when && <small className={late ? "warn" : undefined}>{when}</small>}</span></button>

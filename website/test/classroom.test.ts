@@ -24,7 +24,9 @@ test("due dates are UTC, and a missing time means the end of the day", () => {
   assert.equal(c.dueAt(on(27, { hours: 18, minutes: 29 })), Date.UTC(2026, 11, 27, 18, 29));
   assert.equal(c.dueAt(on(27, {})), Date.UTC(2026, 11, 27)); assert.equal(c.dueAt(on(27)), Date.UTC(2026, 11, 27, 23, 59)); assert.equal(c.dueAt({}), null);
   const say = (t: number) => c.dueText(t, NOW, "Asia/Kolkata");
-  assert.deepEqual([say(Date.UTC(2026, 11, 25, 18, 29)), say(Date.UTC(2026, 11, 25, 18, 31)), say(NOW - 60e3), say(NOW - 864e5), say(Date.UTC(2027, 0, 10, 4))], ["Today, 23:59", "Tomorrow, 00:01", "Was due at 17:29", "1 day late", "Jan 10, 09:30"]);
+  assert.deepEqual([say(Date.UTC(2026, 11, 25, 18, 29)), say(Date.UTC(2026, 11, 25, 18, 31)), say(NOW - 60e3), say(NOW - 864e5), say(Date.UTC(2027, 0, 10, 4))], ["Today, Dec 25, 23:59", "Today, Dec 26, 00:01", "Was due Dec 25, 17:29", "1 day late · Dec 24, 17:30", "Jan 10, 09:30"]);
+  const at = (day_ends: number, due: number, now: number) => c.dueText(due, now, { time_zone: "Asia/Kolkata", day_ends }), late = Date.UTC(2026, 11, 25, 20), night = Date.UTC(2026, 11, 26, 18, 29); // 1:30am on the 26th, and 23:59 that day
+  assert.deepEqual([at(4, night, late), at(1, night, late), at(0, late, NOW), at(4, late, NOW)], ["Tomorrow, Dec 26, 23:59", "Today, Dec 26, 23:59", "Tomorrow, Dec 26, 01:30", "Tonight, Dec 26, 01:30"], "today and tomorrow turn over at the hour they chose");
 });
 test("the key is stored encrypted", async () => {
   const s = c.seal("secret"); assert.notEqual(s, c.seal("secret")); assert.equal(c.unseal(s), "secret");

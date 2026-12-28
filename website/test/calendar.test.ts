@@ -3,7 +3,7 @@ import { afterEach, before, beforeEach, test } from "node:test";
 import { around } from "../lib/planner.ts";
 import * as c from "../lib/calendar.ts";
 import { localDb, type Query } from "../lib/db.ts";
-import { addDays } from "../lib/days.ts";
+import { addDays, shortDay, timeOf } from "../lib/days.ts";
 import * as p from "../lib/plan.ts";
 import * as ai from "../lib/planner.ts";
 
@@ -95,7 +95,7 @@ test("exams and to-dos are checked, and belong to one person", async () => {
   assert.equal(await c.saveExam(q, other, T, e.id, { ...e, subject: "x" }), false); await c.removeExam(q, other, T, e.id); assert.equal((await c.examsOf(q, u, T)).length, 1);
   assert.equal(await c.addTodo(q, u, "Lab file", D(1), T), undefined); assert.match((await c.addTodo(q, u, " ", "", T))!, /Type/); assert.match((await c.addTodo(q, u, "x", "2026-13-01", T))!, /date/);
   const [t] = await c.todosOf(q, u, T); await c.tickTodo(q, other, T, t.id, true); await c.removeTodo(q, other, t.id); await c.saveTodo(q, other, T, t.id, "x", "", {}); await c.paintTodo(q, other, t.id, "pink");
-  assert.deepEqual(await c.todosOf(q, u, T), [{ id: t.id, title: "Lab file", day: D(1), done: false, color: "grey", days: 0, from: D(1), until: null, at: null, remind: null }]); assert.deepEqual(await c.todosOf(q, other, T), []);
+  assert.deepEqual(await c.todosOf(q, u, T), [{ id: t.id, title: "Lab file", day: D(1), done: false, color: "grey", days: 0, from: D(1), until: null, at: null, remind: null, night: false }]); assert.deepEqual(await c.todosOf(q, other, T), []);
   await c.tickTodo(q, u, T, t.id, true); assert.equal((await c.todosOf(q, u, T))[0].done, true); assert.deepEqual(await c.todosOf(q, u, D(1)), [], "gone the day after");
 });
 test("a month is whole weeks around it", () => {
@@ -142,4 +142,12 @@ test("an exam plan can start later too, but not after the last exam", async () =
   const u = await person(); await exam(u, "Maths", 8); const made = (await ai.askForPlan(q, u, { ...want, span: 8 }, T)) as { id: string }; await ai.draftPlan(q, made.id, { ...want, span: 8 }, T, await ai.examsAhead(q, u, T));
   const d = (await p.newPlan(q, u, T))!; assert.equal(await p.startOn(q, u, T, d, D(8)), false); assert.equal(await p.startOn(q, u, T, d, D(2)), true); assert.equal(await p.usePlan(q, u, T, "me"), true);
   const a = await now(u); assert.deepEqual([a.starts_on, a.ends_on, p.pace(a, T).days[0], p.pace(a, T).days.length], [D(2), D(7), D(2), 6]);
+});
+test("a to-do or homework after midnight is under the evening before, says its real date, and comes last", async () => {
+  const u = await person(); for (const [title, at] of [["Night", "01:00"], ["Lunch", "13:00"], ["Any", ""]]) await c.addTodo(q, u, title, D(1), T, 0, { at });
+  assert.deepEqual((await c.todosOf(q, u, D(1))).map((t) => [t.title, t.night, timeOf(t)]), [["Any", false, null], ["Lunch", false, "13:00"], ["Night", true, `01:00 on ${shortDay(D(2))}`]]);
+  await q("insert into classroom (user_id, token) values ($1, 'x')", [u]);
+  await q("insert into homework (user_id, course_id, id, course, title, due_at) values ($1, '1', 'n', 'CS', 'Late lab', $2)", [u, `${D(2)}T01:30+05:30`]);
+  const notes = async (day_ends: number) => (await c.entriesOf(q, u, { time_zone: "Asia/Kolkata", day_ends }, T, T, D(3))).filter((e) => e.kind === "homework").map((e) => [e.day, e.note]);
+  assert.deepEqual([await notes(4), await notes(0)], [[[D(1), `CS · 01:30 on ${shortDay(D(2))}`]], [[D(2), "CS · 01:30"]]]);
 });

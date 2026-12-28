@@ -26,9 +26,9 @@ const ALL = `with me as (select news_seen, news_read from users where id = $1), 
 export const freshNews = async (q: Query, me: string, zone: Local & { time_zone: string }) => (await q<{ n: number }>(`${ALL} select count(*)::int as n from recent where fresh`, [me, zone.time_zone, dayFor(zone)]))[0].n;
 export async function newsOf(q: Query, me: string, zone: Local & { time_zone: string }): Promise<News[]> {
   const today = dayFor(zone), rows = await q<Row>(`${ALL} select kind, id, (extract(epoch from at) * 1000)::float8 as at, name, note, day, link, fresh from recent order by recent.at desc, id limit ${MOST}`, [me, zone.time_zone, today]);
-  return rows.map((r) => ({ key: `${r.kind}-${r.id}`, at: r.at, fresh: r.fresh, answer: r.kind === "ask" || r.kind === "group", ...say(r, zone.time_zone, today) }));
+  return rows.map((r) => ({ key: `${r.kind}-${r.id}`, at: r.at, fresh: r.fresh, answer: r.kind === "ask" || r.kind === "group", ...say(r, zone, today) }));
 }
-function say(r: Row, zone: string, today: string): { title: string; note?: string; url: string } {
+function say(r: Row, zone: Local & { time_zone: string }, today: string): { title: string; note?: string; url: string } {
   const work = (what: string) => ({ title: `${what}: ${r.name}`, note: [r.note, r.day && dueText(Date.parse(r.day), Date.now(), zone)].filter(Boolean).join(" · "), url: r.link ?? "/todo" });
   switch (r.kind) {
     case "ask": return { title: `${r.name} wants to be friends`, url: "/friends" };
@@ -38,7 +38,7 @@ function say(r: Row, zone: string, today: string): { title: string; note?: strin
     case "badge": return { title: `New badge: ${BADGES[r.name]?.name ?? r.name}`, url: "/profile" };
     case "plan": return { title: `Your plan is ready: ${r.name}`, note: "Read it through and start it", url: "/planner" };
     case "exam": return { title: `${r.name} exam`, note: inDays(r.day!, today), url: "/calendar" };
-    case "todo": return { title: `Reminder: ${r.name}`, note: r.day ? new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(Date.parse(r.day)) : undefined, url: "/todo" };
+    case "todo": return { title: `Reminder: ${r.name}`, note: r.day ? new Intl.DateTimeFormat("en-GB", { timeZone: zone.time_zone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(Date.parse(r.day)) : undefined, url: "/todo" };
     case "work": return work("New assignment");
     case "due": return work("Due soon");
     case "missed": return work("Missed");

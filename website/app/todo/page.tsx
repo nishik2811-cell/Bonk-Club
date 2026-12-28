@@ -11,6 +11,7 @@ import { PlanDay, shortDay } from "../planner/parts";
 import { aimsOf } from "@/lib/aims";
 import { entriesOf, firstDay, pastTodos, pastTopics, repeatsOf, todosOf } from "@/lib/calendar";
 import { homeworkOf } from "@/lib/classroom";
+import { NewDay } from "../new-day";
 import { addDays, dayFor } from "@/lib/days";
 import { query } from "@/lib/db";
 import { dayItems } from "@/lib/goals";
@@ -50,6 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
     <>
       <Hero on="todo"><h1>To do</h1></Hero>
       <section className="page">
+        <NewDay person={person} />
         <div className="todo-days">
           <More first={OPEN}>{shown.map(({ day, i, mine, due }) => (
             <section key={day} aria-label={i ? shortDay(day) : "Today"}>
@@ -71,7 +73,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
           <details><summary>Add a long-term goal</summary><AimForm today={today} /></details>
           <h2 className="big">Short-term</h2>
           <Todos todos={todos.filter((t) => !t.day)} today={today} day="" quick="Add something for any day" />
-          {work.length > 0 && <><h2 className="big">Assignments</h2><Assignments work={work} zone={person.time_zone} /></>}
+          {work.length > 0 && <><h2 className="big">Assignments</h2><Assignments work={work} zone={person} /></>}
           <p className="quiet"><Link href="/planner">{plans.length ? "Your plans" : "Make a plan with AI"}</Link></p>
         </aside>
       </section>

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useTransition } from "react";
 import { FanClock, leftOf, type Run } from "./fan-clock";
 import { control } from "./study-actions";
 import { Mates } from "./together";
-import { hourText, minutesText } from "@/lib/days";
+import { minutesText } from "@/lib/days";
 import { APP } from "@/lib/site";
 import { ROUNDS, timerKey, type Timer } from "@/lib/timer";
 import type { Around, Together } from "@/lib/together";
@@ -25,7 +25,7 @@ function chime(up: boolean) {
   } catch { /* no sound is fine */ }
 }
 
-export function ClockPanel({ timer, now, signedIn, notch, calls, mates, ends, focused = 0 }: { timer: Timer | null; now: number; signedIn: boolean; notch: boolean; calls: Around[]; mates?: Together; ends?: number; focused?: number }) {
+export function ClockPanel({ timer, now, signedIn, notch, calls, mates, ends, focused = 0 }: { timer: Timer | null; now: number; signedIn: boolean; notch: boolean; calls: Around[]; mates?: Together; ends?: string; focused?: number }) {
   const router = useRouter(), here = usePathname(), [busy, go] = useTransition();
   const run = useMemo<Run | null>(() => (timer ? { state: timer.state, endsAt: timer.endsAt, length: timer.length, ahead: now - Date.now() } : null), [timer, now]);
 
@@ -81,7 +81,7 @@ export function ClockPanel({ timer, now, signedIn, notch, calls, mates, ends, fo
           </div>}
           {mates && <Mates mates={mates} calls={calls} />}
           <Link className="ends" href="/study"><b>{minutesText(focused)}</b> focused today</Link>
-          {!timer && ends !== undefined && <Link className="ends" href="/profile#day-ends">Your day ends at {hourText(ends)}</Link>}
+          {!timer && ends !== undefined && <Link className="ends" href="/profile#day-ends">Today ends at {ends}</Link>}
         </div>
       )}
     </aside>

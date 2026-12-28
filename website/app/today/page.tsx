@@ -4,6 +4,7 @@ import { DayList } from "../day-list";
 import { Badge } from "../badge";
 import { FriendRows, LatelyHit } from "../friends/friends-ui";
 import { Hero } from "../hero";
+import { NewDay } from "../new-day";
 import { Classroom } from "../classroom";
 import { DayTick, PlanToday } from "../planner/parts";
 import { ClassesToday } from "../timetable/today";
@@ -42,12 +43,13 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     <>
       {top}
       <section className="page">
+        <NewDay person={person} />
         {steps && stepsDone(steps) < 3 && <Link className="note" href="/guide"><b>First steps</b><span>{stepsDone(steps)} of 3 done</span></Link>}
         {ready && <Link className="note" href="/week?recap"><b>Your week is ready</b><span>Hours, streak and who got bonked</span></Link>}
         {items.length > 0 && <DayList items={items} day={today} timer={timer?.state === "studying" || timer?.state === "paused" ? timer.goal_id ?? "0" : ""} under={Object.fromEntries(plans.map((p, i) => [p.goal_id!, <PlanToday key={p.id} plan={p} topics={topics[i]} today={today} under />]))} ticks={Object.fromEntries(plans.map((p, i) => [p.goal_id!, <DayTick key={p.id} plan={p} topics={topics[i]} today={today} day={today} />]))} />}
         {plans.map((p, i) => !items.some((x) => x.line === p.goal_id) && <PlanToday key={p.id} plan={p} topics={topics[i]} today={today} title />)}
         {!items.length && (goals.length ? <p>Enjoy the day off. Days with nothing set don't break your streak.</p> : <p>Start with one thing you want to keep up. <Link href="/goals">Add your first goal</Link></p>)}
-        <ClassesToday classes={classes} day={weekday(today)} now={now < 240 ? now + 1440 : now} />
+        <ClassesToday classes={classes} day={weekday(today)} now={now < person.day_ends * 60 ? now + 1440 : now} />
         <h2 className="big">To do</h2>
         <Todos todos={todos} today={today} />
         <p className="quiet"><Link href="/todo">Your whole to-do list</Link>, with your plans and long-term goals</p>

@@ -13,7 +13,7 @@ import { AimBar } from "../goals/aims";
 import { aimsOf } from "@/lib/aims";
 import { usernameIdeas } from "@/lib/auth";
 import { linkOf } from "@/lib/classroom";
-import { dayFor } from "@/lib/days";
+import { dayFor, shortDay, untilText } from "@/lib/days";
 import { query } from "@/lib/db";
 import { award, badgesOf, facts, offers, rings } from "@/lib/profile";
 import { hasNotch } from "@/lib/notch";
@@ -46,7 +46,7 @@ export default async function Profile() {
         <h2 className="tag soft">Your account</h2>
         <UsernameForm key={person.username} username={person.username} ideas={ideas} email={person.email} />
         <Look />
-        <DayEndsForm hour={person.day_ends} />
+        <DayEndsForm hour={person.day_ends} now={`${shortDay(dayFor(person))}, until ${untilText(person)}`} />
         <SeesForm sees={sees} />
         <div id="notifications"><Push publicKey={pushKey().publicKey} /></div>
         {linked && <form action={disconnectClassroom} className="linked"><span>Google Classroom is connected.</span><button className="small">Disconnect</button></form>}

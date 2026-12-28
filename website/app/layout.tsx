@@ -10,7 +10,7 @@ import { query } from "@/lib/db";
 import { hasNotch } from "@/lib/notch";
 import { inbox, me } from "@/lib/session";
 import { APP } from "@/lib/site";
-import { dayFor } from "@/lib/days";
+import { dayFor, untilText } from "@/lib/days";
 import { focusedOn, timerNow } from "@/lib/timer";
 import { calling, together } from "@/lib/together";
 
@@ -28,7 +28,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <body>
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />
         <Boot />
-        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} calls={calls} mates={mates} ends={person?.day_ends} focused={focused} />
+        <ClockPanel timer={clock.timer} now={clock.now} signedIn={Boolean(person)} notch={notch} calls={calls} mates={mates} ends={person ? untilText(person) : undefined} focused={focused} />
         <main className="panel">{children}</main>
         {person && <Hits waiting={(await inbox()).hits} />}
         <Cursor />

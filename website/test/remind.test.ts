@@ -24,7 +24,7 @@ test("a reminder waits for the right minute, moves with its to-do, and goes out 
   await fire(q, old, by as any, send, old.at); assert.deepEqual(said, [], "the old time says nothing");
   await fire(q, now, by as any, send, now.at - 5000); assert.equal(sent.length, 3, "too early, so it waits again"); assert.deepEqual(said, []);
   await Promise.all([fire(q, now, by as any, send, now.at), fire(q, now, by as any, send, now.at)]);
-  assert.deepEqual(said, [[u, "Panel 1", "Today, 15:00", true]]); assert.equal(sent.length, 3);
+  assert.deepEqual(said, [[u, "Panel 1", "Today, Dec 22, 15:00", true]]); assert.equal(sent.length, 3);
   await fire(q, { todo: "1; drop", at: 1 } as any, by as any, send);
 });
 test("no reminder for what's done or deleted, and a repeating one goes on to its next day", async () => {

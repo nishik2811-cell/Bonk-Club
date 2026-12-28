@@ -6,6 +6,7 @@ import type { Query } from "./db.ts";
 import { place } from "./google.ts";
 import { isAssignment, nameOf } from "./lectures.ts";
 import { siteUrl } from "./site.ts";
+import { dayFor, isLate, zoneOf, type Local } from "./days.ts";
 
 export type Homework = { id: string; course: string; title: string; link: string | null; due: number | null; posted: number | null };
 export type LinkState = { checked: number | null; expired: boolean; problem: Trouble | null };
@@ -189,9 +190,11 @@ export const hideAll = (q: Query, me: string, late: boolean) => q(`update homewo
 export const showWork = (q: Query, me: string) => q("update homework set hidden = false where user_id = $1", [me]);
 export const hiddenWork = async (q: Query, me: string) => (await q<{ n: number }>("select count(*)::int as n from homework where user_id = $1 and hidden", [me]))[0].n;
 
-const dateIn = (zone: string, t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
-export function dueText(due: number, now: number, zone: string) {
-  const days = Math.round((Date.parse(dateIn(zone, due)) - Date.parse(dateIn(zone, now))) / 864e5), time = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(due);
-  if (due < now) return days === 0 ? `Was due at ${time}` : `${-days} ${days === -1 ? "day" : "days"} late`;
-  return days === 0 ? `Today, ${time}` : days === 1 ? `Tomorrow, ${time}` : days < 7 ? `${new Intl.DateTimeFormat("en", { timeZone: zone, weekday: "long" }).format(due)}, ${time}` : `${new Intl.DateTimeFormat("en", { timeZone: zone, day: "numeric", month: "short" }).format(due)}, ${time}`;
+// Today and tomorrow as they count them, always with the real date: 1am is still tonight, but the clock says it's the next day.
+export function dueText(due: number, now: number, local: Local) {
+  const zone = zoneOf(local), at = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en", { timeZone: zone, day: "numeric", month: "short", ...how }).format(due);
+  const day = dayFor(local, new Date(due)), days = Math.round((Date.parse(day) - Date.parse(dayFor(local, new Date(now)))) / 864e5), time = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(due);
+  const night = typeof local !== "string" && isLate(local, new Date(due)), when = `${at(days > 1 && days < 7 ? { weekday: "short" } : {})}, ${time}`;
+  if (due < now) return days === 0 ? `Was due ${when}` : `${-days} ${days === -1 ? "day" : "days"} late · ${when}`;
+  return days > 1 ? when : `${days ? (night ? "Tomorrow night" : "Tomorrow") : night ? "Tonight" : "Today"}, ${when}`;
 }

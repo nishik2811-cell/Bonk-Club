@@ -33,8 +33,8 @@ export async function fire(q: Query, m: Waiting, by = tell, send = wait, now = D
   if (!/^\d{1,18}$/.test(m?.todo) || !Number.isFinite(m?.at)) return;
   const here = "id = $1 and remind_at = to_timestamp($2::float8 / 1000)";
   if (m.at > now) { if ((await q(`select 1 from todos where ${here}`, [m.todo, m.at])).length) await send(m); return; }
-  const [t] = await q<{ me: string; title: string; before: number; zone: string }>(`update todos t set reminded_at = t.remind_at, remind_at = null from users u where u.id = t.user_id and t.${here} returning t.user_id::text as me, t.title, t.remind as before, u.time_zone as zone`, [m.todo, m.at]);
+  const [t] = await q<{ me: string; title: string; before: number; time_zone: string; day_ends: number }>(`update todos t set reminded_at = t.remind_at, remind_at = null from users u where u.id = t.user_id and t.${here} returning t.user_id::text as me, t.title, t.remind as before, u.time_zone, u.day_ends`, [m.todo, m.at]);
   if (!t) return;
   await arm(q, t.me, Math.max(now, m.at), send).catch((e) => console.error("[remind]", e)); // the next day's, if it has one
-  await by(q, t.me, { title: t.title, body: dueText(m.at + t.before * 60e3, m.at, t.zone), url: "/todo", tag: `todo-${m.todo}` }, undefined, true);
+  await by(q, t.me, { title: t.title, body: dueText(m.at + t.before * 60e3, m.at, t), url: "/todo", tag: `todo-${m.todo}` }, undefined, true);
 }

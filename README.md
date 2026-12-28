@@ -25,7 +25,7 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 - **Focus on anything:** rounds with breaks, for studying, the gym or editing a video. Count the minutes towards a goal, or no goal at all.
 - **Your total for today** sits under the timer. Forgot to start it? Type in what you did and for how long.
 - **Focus together:** ask friends along, or join one who's already going. Everyone's round ends at the same moment.
-- **Goals:** daily ones with streaks, and long-term ones with steps or hours. Your day ends at 4am, or whenever you choose.
+- **Goals:** daily ones with streaks, and long-term ones with steps or hours. Your new day starts at 4am, or whenever you choose.
 - **The bell** shows what's new: friend requests, hits, assignments, exams coming up and badges.
 
 ### An AI planner that reads your lectures

@@ -12,6 +12,10 @@ export function dayFor(local: Local, now = new Date()) {
   const date = `${get("year")}-${get("month")}-${get("day")}`;
   return Number(get("hour")) < ends ? addDays(date, -1) : date; // read off the local clock, so clock changes don't matter
 }
+// After midnight, while it's still the day before for them.
+export const isLate = (p: Exclude<Local, string>, now = new Date()) => dayFor(p, now) !== dayFor({ ...p, day_ends: 0 }, now);
+// The moment their day is over, with its date: "4am on Tue, Dec 29".
+export const untilText = (p: Exclude<Local, string>, now = new Date()) => (p.day_ends ? `${hourText(p.day_ends)} on ${shortDay(addDays(dayFor(p, now), 1))}` : "midnight");
 export function addDays(day: string, n: number) {
   const d = new Date(day + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
@@ -38,3 +42,5 @@ export function minutesText(m: number) {
   const min = `${r}\u00a0min`; // all of it stays on one line
   return h ? (r ? `${h}h\u00a0${min}` : `${h}h`) : min;
 }
+// Its time, with the real date when that's past midnight.
+export const timeOf = (t: { day: string | null; at: string | null; night: boolean }) => (t.at && t.night && t.day ? `${t.at} on ${shortDay(addDays(t.day, 1))}` : t.at);

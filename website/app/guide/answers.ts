@@ -69,7 +69,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   profile: { what: "Your badges, your story and all your settings.", answers: [
     ["Who can see what I do?", "Your friends and study groups. To change that, pick *Only me* under *Who can see your streak, hours and badges?* Each goal has its own setting too, on Goals."],
     ["How do I get notifications on my phone?", "Open this site on your phone and go to You.", "On an iPhone, press Share, then Add to Home Screen, and open it from there.", "Press *Turn on* beside the line about notifications, and allow it."],
-    ["I stay up late. When does my day end?", "At 4am, so late nights count for the day before. Change it under *When does your day end?* It saves by itself."],
+    ["I stay up late. When does my new day start?", "At 4am, unless you choose another time under *When does your new day start?* Until then it's still the day before: your goals, to-dos, plans and streak wait for you, and “tomorrow” starts at that time too."],
     ["How do I switch to dark mode?", "Go to *Light or dark* on the You page and pick *Dark*."],
     ["How do I change my username?", "Type a new one under *Username* and press *Change it*. We email you a PIN to check it's you."],
   ] },

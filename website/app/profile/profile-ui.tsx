@@ -66,13 +66,13 @@ export function SeesForm({ sees }: { sees: Sees }) {
     </form>
   );
 }
-export function DayEndsForm({ hour }: { hour: number }) {
+export function DayEndsForm({ hour, now }: { hour: number; now: string }) {
   const [state, act, busy] = useActionState(saveDayEnds, undefined), [shown, show] = useOptimistic(hour); // back to the old one if it's refused
   const pick = (v: string) => startTransition(() => { const f = new FormData(); f.set("hour", v); show(Number(v)); act(f); });
   return (
     <div id="day-ends">
-      <fieldset><legend>When does your day end?</legend><select aria-label="When does your day end?" value={shown} onChange={(e) => pick(e.target.value)}>{Array.from({ length: LATEST_END + 1 }, (_, h) => <option key={h} value={h}>{hourText(h)}{h === DAY_ENDS_AT && " (the usual)"}</option>)}</select></fieldset>
-      <small>Anything you do before then still counts for the day before.</small>
+      <fieldset><legend>When does your new day start?</legend><select aria-label="When does your new day start?" value={shown} onChange={(e) => pick(e.target.value)}>{Array.from({ length: LATEST_END + 1 }, (_, h) => <option key={h} value={h}>{hourText(h)}{h === DAY_ENDS_AT && " (the usual)"}</option>)}</select></fieldset>
+      <small>Until then it's still the day before, for your goals, to-dos, plans, classes and streak. For you, today is {now}.</small>
       {state?.error && !busy && <p className="problem" role="alert">{state.error}</p>}
       <Kept busy={busy} saved={state?.saved} />
     </div>
