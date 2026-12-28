@@ -3,8 +3,8 @@
 import { askOrder, brief, inOrder, lectureDay, lecturesAsk, lectureText, MOST_LECTURES, orderOf, whereIs, type Lecture } from "./lectures.ts";
 import type { Query } from "./db.ts";
 import { MOST_MINUTES } from "./goals.ts";
-import { addDays, daysText, EVERY_DAY, minutesText, weekday, WEEKDAYS } from "./days.ts";
-import { activePlan, activePlans, asIf, baseFor, examDays, limitsOf, lopsided, MOST_SPAN, pace, place, roomOf, spread, newPlan, plain, linksIn, reached, saveDays, settle, sizes, unlinked, spanText, stopPlan, topicsOf, type Plan, type Source, type Topic } from "./plan.ts";
+import { addDays, daysText, EVERY_DAY, isDate, minutesText, shortDay, weekday, WEEKDAYS } from "./days.ts";
+import { activePlan, activePlans, asIf, baseFor, begins, examDays, limitsOf, lopsided, MOST_SPAN, pace, place, roomOf, spread, newPlan, plain, linksIn, reached, saveDays, settle, sizes, unlinked, spanText, startOn, stopPlan, topicsOf, type Plan, type Source, type Topic } from "./plan.ts";
 import { around, beside, courseOf, examAsk, examsAhead, extras, firstJson, listed, lookUp, noDays, others, othersText, readLinks, research, contents, contentsAsk, share, sizeText, think, weigh, write, writeExams, type Found, type Other } from "./planner.ts";
 
 export type Said = { mine: boolean; text: string };
@@ -31,9 +31,10 @@ export async function startTalk(q: Query, me: string, today: string, typed: stri
 }
 
 const RULES = `You help someone change their plan by chatting with them. It can be for anything: studying, a skill, training, a project. Reply with one JSON object and nothing else:
-{"say": "your answer to them", "change": "", "length": null, "days": null, "minutes": null, "goal": null, "search": null, "order": null, "calendar": null}
+{"say": "your answer to them", "change": "", "start": null, "length": null, "days": null, "minutes": null, "goal": null, "search": null, "order": null, "calendar": null}
 - "say" is one to three short, friendly, plain sentences, in the language they write in. Write days like "Mon 28 Dec". If they only ask something, answer it and change nothing. If they ask for a change, make it now with sensible choices, and say what you chose: they can always tell you more. Only ask a question, and change nothing, if you can't tell what they want at all.
 - "change" says which topics to add, drop, reorder, make easier or harder, or explain differently, in one to three sentences for the person who rewrites the plan. If they want something on a certain day, name the date, and say that what was there moves to the days after it. Leave it "" if the topics stay as they are.
+- "start" is the first day of the whole plan as a date, like "2026-12-29", when they say when it should start or that it should have started on another day: today or later, "tomorrow" is the day after today. All of it moves along, so leave "change" "" for that. Null if they don't say. Skipping a day in the middle isn't a new start.
 - "length" is the new length of the whole plan, like "3 days", "6 weeks" or "2 months", up to a year. "days" is the new list of days they work on it, like ["Mon", "Wed"]. "minutes" is the new most time in a day. "goal" is a corrected goal in a few words. Use null for everything they didn't ask to change. More time for one topic isn't a longer plan: it comes from the other topics, so say that in "change" and leave "length" null. The length only changes if they ask for more or fewer days, weeks or months, or a new end date.
 - Only those days get anything. If they want it spread over more days than it is on now, give "days" with all of those, or it stays where it is.
 - "search" is a short web search, only if the change needs facts you don't have, like what a course covers. Otherwise null.
@@ -51,20 +52,21 @@ const RULES = `You help someone change their plan by chatting with them. It can 
 - For exam plans the length follows the exam dates. You can't move an exam: they do that on their Calendar page.
 - You can take any topic out, but you can't remove the whole plan. If they want that, change nothing and tell them to press "Remove this plan" below the chat.
 - Stay on the plan. For exercise, stay general: no injury, medical or diet advice.`;
-export type Wish = { say: string; change: string; span: number | null; days: number | null; minutes: number | null; goal: string | null; search: string | null; order: number[] | null; calendar: "all" | { n: number; as: string }[] | null };
+export type Wish = { say: string; change: string; start: string | null; span: number | null; days: number | null; minutes: number | null; goal: string | null; search: string | null; order: number[] | null; calendar: "all" | { n: number; as: string }[] | null };
 export function readWish(answer: string): Wish {
   const j = firstJson(answer), text = (v: unknown, most: number) => plain(typeof v === "string" ? v : "", most);
   const whole = (v: unknown, from: number, to: number) => (Number.isInteger(v) && (v as number) >= from && (v as number) <= to ? (v as number) : null), said = text(j?.say, 600);
   if (!said) throw new Error("no answer in it");
   const days = Array.isArray(j.days) ? j.days.reduce((m: number, d: unknown) => { const i = DAY.indexOf(String(d).slice(0, 3)); return i < 0 ? m : m | (1 << i); }, 0) : 0, goal = text(j.goal, 200);
   const long = /(\d+)\s*(d|w|m)/i.exec(text(j.length, 40));
-  return { say: said, change: text(j.change, 600), span: whole(long && Number(long[1]) * { d: 1, w: 7, m: 30 }[long[2].toLowerCase() as "d" | "w" | "m"], 1, MOST_SPAN), days: days || null, minutes: whole(j.minutes, 10, MOST_MINUTES), goal: goal.length >= 3 ? goal : null, search: text(j.search, 150) || null, order: Array.isArray(j.order) && j.order.length > 1 ? [...new Set<number>(j.order.filter(Number.isInteger))] : null,
+  return { say: said, change: text(j.change, 600), start: isDate(text(j.start, 10)) ? text(j.start, 10) : null, span: whole(long && Number(long[1]) * { d: 1, w: 7, m: 30 }[long[2].toLowerCase() as "d" | "w" | "m"], 1, MOST_SPAN), days: days || null, minutes: whole(j.minutes, 10, MOST_MINUTES), goal: goal.length >= 3 ? goal : null, search: text(j.search, 150) || null, order: Array.isArray(j.order) && j.order.length > 1 ? [...new Set<number>(j.order.filter(Number.isInteger))] : null,
     calendar: j.calendar === "all" ? "all" : Array.isArray(j.calendar) ? j.calendar.flatMap((c: any) => (Number.isInteger(c?.n) ? [{ n: c.n, as: text(c.as, 60) }] : [])) : null };
 }
 // Asked once, when a plan is going: nothing goes on the calendar by itself.
 export const ASK_CALENDAR = "Want this plan on your calendar too? Say yes, no, or just the parts you want and how to write them, like “only the last day, as Revision”.";
 
 const spanOf = (p: Plan) => (p.state === "active" ? Math.round((Date.parse(p.ends_on!) - Date.parse(p.starts_on!)) / 864e5) + 1 : p.span);
+const firstOf = (p: Plan, today: string) => (p.state === "active" ? p.starts_on! : begins(p, today));
 const lines = (topics: Topic[], days: string[] = []) => topics.map((t, i) => `${i + 1}. ${days[i] ? `[${days[i]}] ` : ""}${t.exam ? `${t.exam}: ` : ""}${t.topic}${days[i] ? ` (${t.task.slice(0, topics.length > 60 ? 60 : 160)})` : ""}`).join("\n");
 
 // The day each topic falls on, as far as anyone can tell today.
@@ -100,12 +102,12 @@ export async function finishTalk(q: Query, me: string, today: string, plan: stri
   const news = p.lectures.filter((l) => !l.hours).map((l) => l.name);
   if (news.length) { p.lectures = await weigh(p.lectures, `Goal: ${p.goal}\nThey say: ${last}`, exams); await q("update plans set lectures = $2::text::jsonb where id = $1", [p.id, JSON.stringify(p.lectures)]); }
   const inIt = whereIs(p.lectures, topics), { pages, closed, named } = await readLinks([...chat.filter((c) => c.mine).map((c) => c.text).reverse(), p.level].join(" ")), also = (l: Lecture) => there.find((o) => o.lectures.some((x) => x.name.toLowerCase() === l.name.toLowerCase()));
-  if (merge) w = { say: `Okay, I'll put “${merge.from.goal}” into this plan and share the days out again.`, ...merge.to, change: merge.change, goal: null, search: null, order: null, calendar: null };
+  if (merge) w = { say: `Okay, I'll put “${merge.from.goal}” into this plan and share the days out again.`, ...merge.to, change: merge.change, start: null, goal: null, search: null, order: null, calendar: null };
   else try {
     w = await think([{ role: "system", content: RULES }, { role: "user", content: `${p.exams ? "Plan for exams" : "Plan"}: ${p.goal}
-${p.level ? `Where they started: ${p.level}\n` : ""}${p.exams ? `Exams: ${exams.map((e) => `${e.subject} on ${e.day}`).join(", ")}` : `Length: ${spanText(spanOf(p))}${spanOf(p) < 7 ? `, ${p.starts_on ?? today} to ${addDays(p.starts_on ?? today, spanOf(p) - 1)}. It studies on ${examDays(p.days, p.starts_on ?? today, addDays(p.starts_on ?? today, spanOf(p))).map((d) => `${DAY[weekday(d)]} ${d}`).join(", ") || "none of them"}. It never repeats weekly` : ""}`}
+${p.level ? `Where they started: ${p.level}\n` : ""}${p.exams ? `Exams: ${exams.map((e) => `${e.subject} on ${e.day}`).join(", ")}` : `Length: ${spanText(spanOf(p))}${spanOf(p) < 7 ? `, ${firstOf(p, today)} to ${addDays(firstOf(p, today), spanOf(p) - 1)}. It studies on ${examDays(p.days, firstOf(p, today), addDays(firstOf(p, today), spanOf(p))).map((d) => `${DAY[weekday(d)]} ${d}`).join(", ") || "none of them"}. It never repeats weekly` : ""}`}
 Their days: ${DAY.filter((_, i) => p.days & (1 << i)).join(", ")}. Most time a day: ${time.most} minutes. Time on each day: ${time.days.slice(0, 14).map((d, i) => `${DAY[weekday(d)]} ${d} ${time.loads[i]} min`).join(", ")}.
-${p.state === "active" ? `Started on ${p.starts_on}, today is ${today}, ends on ${p.ends_on}. The first ${kept} topics are done or begun.` : "Not started yet."}
+${p.state === "active" ? `${p.starts_on! > today ? "Starts" : "Started"} on ${p.starts_on}, today is ${DAY[weekday(today)]} ${today}, ends on ${p.ends_on}. The first ${kept} topics are done or begun.` : `Not started yet. Today is ${DAY[weekday(today)]} ${today}, and it's set to start on ${firstOf(p, today)}.`}
 Topics in order:\n${lines(topics, dates(p, today))}
 On their calendar: ${p.calendar === "all" ? "every topic" : topics.flatMap((t, i) => { const c = p.calendar && p.calendar !== "all" && p.calendar.find((c) => c.topic === t.topic); return c ? [`topic ${i + 1}${c.as && ` as "${c.as}"`}`] : []; }).join(", ") || "nothing from this plan"}.
 ${p.lectures.length ? `\nLectures, which are what the plan is about, whatever its name could mean:\n${p.lectures.map((l, i) => `${i + 1}. ${lectureText(l)}${exams.flatMap((e) => (e.id === l.exam ? [`, for the ${e.subject} exam`] : [])).join("")}${news.includes(l.name) ? " (new)" : inIt[i].length ? `, in topic ${inIt[i].slice(0, 12).map((n) => n + 1).join(", ")}` : ", in none of the topics"}${also(l) ? `, also in their plan "${also(l)!.goal}"` : ""}. On its pages: ${brief(l, p.lectures.length * 2)}`).join("\n")}\n` : ""}
@@ -119,6 +121,10 @@ What they say now: ${named(last)}` }], 900, readWish);
     await say(q, p.id, "I couldn't answer just now. Send it again in a bit."); return false;
   }
   if (w.calendar) await q("update plans set calendar = $2::text::jsonb where id = $1", [p.id, JSON.stringify(w.calendar === "all" ? "all" : w.calendar.flatMap(({ n, as }) => (topics[n - 1] ? [{ topic: topics[n - 1].topic, as }] : [])))]);
+  if (w.start && w.start !== firstOf(p, today)) {
+    if (await startOn(q, me, today, p, w.start)) Object.assign(p, { starts_on: w.start, ends_on: p.ends_on && !p.exams ? addDays(w.start, spanOf(p) - 1) : p.ends_on });
+    else w.say = w.start < today ? "A plan can't start before today." : p.exams && w.start > p.due.at(-1)!.by ? "That leaves no days before your last exam." : `Something's already done before ${shortDay(w.start)}, so the plan can't start then.`;
+  }
   if (news.length && !w.change) w.change = `Put these new lectures in: ${news.join(", ")}.`;
   const said = w.order?.flatMap((n) => p.lectures[n - 1] ?? []) ?? [];
   if (said.length > 1) {
@@ -132,7 +138,7 @@ What they say now: ${named(last)}` }], 900, readWish);
   if (!p.exams && to.span < 7 && all) to.days = EVERY_DAY;
   if (w.minutes && !merge) p.stretch = false; // now it's their own limit
   // With other days, the lectures take another time a day. Never more than they allowed.
-  if (!p.exams && !w.minutes && p.lectures.length && (to.days !== p.days || to.span !== spanOf(p))) to.minutes = Math.min(p.minutes, lectureDay(p.lectures, examDays(to.days, today, addDays(p.starts_on ?? today, to.span)).length).minutes);
+  if (!p.exams && !w.minutes && p.lectures.length && (to.days !== p.days || to.span !== spanOf(p))) to.minutes = Math.min(p.minutes, lectureDay(p.lectures, examDays(to.days, begins(p, today), addDays(firstOf(p, today), to.span)).length).minutes);
   if (!w.change && to.days === p.days && to.minutes === p.minutes && to.goal === p.goal && (p.exams || to.span === spanOf(p))) { await say(q, p.id, w.say); return false; }
   await say(q, p.id, w.say, false);
   try { return await rewrite(q, me, today, p, topics, kept, to, `${w.change || "Only the time changed: spread the same topics over it."}${merge ? "" : ` They said: ${named(last)}`}`, w.search, pages[0] && linksIn(last).length > 0, there, pages); }
@@ -150,9 +156,9 @@ async function rewrite(q: Query, me: string, today: string, p: Plan, topics: Top
   // What's done of a lecture doesn't need its time again.
   const at = whereIs(p.lectures, topics), files = p.lectures.flatMap((l, i) => { const left = at[i].filter((n) => n >= kept).length / (at[i].length || 1); return !at[i].length ? [l] : left ? [{ ...l, hours: Math.max(0.25, Math.round((l.hours ?? 1) * left * 4) / 4) }] : []; });
   const active = p.state === "active", exams = p.exams ? await examsAhead(q, me, today) : [], near = exams.length ? Math.round((Date.parse(exams[0].day) - Date.parse(today)) / 864e5) : to.span;
-  const room = await roomOf(q, me, today, p.starts_on ?? today, p.goal_id), ahead = examDays(to.days, today, exams.at(-1)?.day ?? addDays(today, to.span)), uneven = lopsided(room, ahead);
+  const first = begins(p, today), room = await roomOf(q, me, today, firstOf(p, today), p.goal_id), ahead = examDays(to.days, first, exams.at(-1)?.day ?? addDays(first, to.span)), uneven = lopsided(room, ahead);
   // A plan that's going keeps the size of its topics, or what's done would move.
-  const { base, daily } = active ? { base: p.base, daily: baseFor(to.minutes) } : sizes(to.minutes, near, ahead.length, lopsided(room, ahead)), from = active && kept * base > p.before ? addDays(today, 1) : today;
+  const { base, daily } = active ? { base: p.base, daily: baseFor(to.minutes) } : sizes(to.minutes, near, ahead.length, lopsided(room, ahead)), from = active && kept * base > p.before ? [first, addDays(today, 1)].sort()[1] : first;
   const size = { days: to.days, base, daily, minutes: to.minutes, room, stretch: p.stretch };
   const known: Found[] = [...new Map([...topics.slice(kept).flatMap((t) => t.sources), ...p.sources].map((s) => [s.url, { ...s, text: "" }])).values()].slice(0, 12);
   const more = !p.exams && (to.days !== p.days || to.span !== spanOf(p)), looked = search || more || linked ? await (pages[0] && !search ? courseOf(pages[0]) : research(search ? [search] : p.lectures.some((l) => l.text) ? extras(to.goal, p.lectures) : [`${to.goal} full syllabus topics in order`])).catch(() => []) : [], found = [...new Map([...known, ...looked, ...pages].map((f) => [f.url, f])).values()].sort((a, b) => Number(Boolean(b.mine)) - Number(Boolean(a.mine)) || Number(!a.text) - Number(!b.text)).slice(0, 15);
@@ -166,7 +172,7 @@ async function rewrite(q: Query, me: string, today: string, p: Plan, topics: Top
     note = noDays(x.none) + note; if (active) ends = addDays(exams.at(-1)!.day, -1);
   } else {
     if (active) ends = to.span === spanOf(p) ? p.ends_on! : addDays(p.starts_on!, to.span - 1);
-    const on = spread({ ...size, starts_on: p.starts_on, ends_on: ends }, examDays(to.days, from, ends ? addDays(ends, 1) : addDays(today, to.span))), count = on.length;
+    const on = spread({ ...size, starts_on: p.starts_on, ends_on: ends }, examDays(to.days, from, ends ? addDays(ends, 1) : addDays(first, to.span))), count = on.length;
     if (count < 1) throw new TooShort("no days left");
     const inside = kept ? [] : await contents(found, `${p.level} ${wish}`), slots = inside.length ? share(inside, count) : []; // once some of it is done, the topics left are the list
     ({ note, days } = await write(`Goal: ${to.goal}\n${p.level ? `Where they started: ${p.level}\n` : ""}Time: ${daysText(to.days)}, ${sizeText(base, daily, uneven)}.${lecturesAsk(files, base, count)}${contentsAsk(inside, slots)}\n${dated(on)}${slots.length ? `Write it new from that course. What they want: ${wish}` : about}${beside(there)}\n\nSearch results:\n${listed(found)}`, count, found, { list: files, base }, slots));

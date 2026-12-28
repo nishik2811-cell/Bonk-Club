@@ -31,7 +31,9 @@ export async function makePlan(_: GoalState, f: FormData): Promise<GoalState> {
   redirect(`/planner?plan=${made.id}`);
 }
 export async function usePlan(_: GoalState, f: FormData): Promise<GoalState> {
-  const p = await who(), ok = await plan.usePlan(query, p.id, p.today, cleanSees(f.get("sees")));
+  const p = await who(), start = text(f, "start"), draft = await plan.newPlan(query, p.id, p.today);
+  if (draft?.state === "draft" && start && !(await plan.startOn(query, p.id, p.today, draft, start))) return { error: draft.due.length ? "Pick a start day from today on, before your last exam." : "Pick a start day from today on." };
+  const ok = await plan.usePlan(query, p.id, p.today, cleanSees(f.get("sees")));
   fresh();
   return ok ? { saved: Date.now() } : { error: "That didn't work. You may be at the limit of 5 plans or 20 goals: remove one and try again." };
 }

@@ -3,7 +3,7 @@
 // shared over the study days left, and never more than the most time they said they have.
 import type { Lecture } from "./lectures.ts";
 import type { Query } from "./db.ts";
-import { addDays, minutesText, weekday } from "./days.ts";
+import { addDays, isDate, minutesText, weekday } from "./days.ts";
 import { MOST_GOALS, MOST_MINUTES } from "./goals.ts";
 import type { Sees } from "./sees.ts";
 import { MAIL } from "./site.ts";
@@ -25,7 +25,7 @@ export type Plan = {
 };
 // Minutes that are taken: on each weekday, and on top of that on some dates. "classes" is the part of the week that's classes.
 export type Room = { on: string; week: number[]; classes: number[]; dates: Record<string, number> };
-export type PlanInput = { goal: string; level: string; span: number; days: number; minutes: number; exams?: boolean; lectures?: Lecture[] };
+export type PlanInput = { goal: string; level: string; span: number; days: number; minutes: number; exams?: boolean; lectures?: Lecture[]; start?: string };
 export const MOST_SPAN = 366, EXAM_WEEKS = 12, MOST_TRIMS = 5, MOST_PLANS = 5;
 // What one person can use of the site's shared AI and search keys in 30 days. Whoever runs the site gets more.
 // The admin can change the number of plans, for everyone or for one person. Tries, which include plans that failed, are twice that.
@@ -45,6 +45,8 @@ export const plain = (s: string, most: number) => s.normalize("NFC").replace(/[\
 const LINK = /https?:\/\/[^\s<>"“”']+/gi;
 export const linksIn = (s: string) => [...new Set((s.match(LINK) ?? []).map((l) => l.replace(/[).,!?;:\]]+$/, "")).filter((l) => URL.canParse(l)))].slice(0, 3);
 export const unlinked = (s: string) => s.replace(LINK, " ").replace(/\s+/g, " ").trim();
+// "Start from tomorrow", said while asking for a plan. Any other day can be picked before starting it, or said in its chat.
+const TOMORROW = /\b(?:start\w*|begin\w*|from)\b[^.?!\n]{0,25}?\b(day after )?(?:tom+or+[ow]\w*|tmrw?)\b/i;
 export function cleanPlan(d: { goal: string; level: string; span: number; days: number[]; minutes: number }, today: string): PlanInput | string {
   const typed = plain(d.goal, 1000), links = linksIn(typed), goal = plain(unlinked(typed), 200) || (links[0] ?? "").slice(0, 200), days = d.days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).reduce((m, n) => m | (1 << n), 0);
   if (goal.length < 3) return "Say what you want to get done.";
@@ -52,7 +54,8 @@ export function cleanPlan(d: { goal: string; level: string; span: number; days: 
   if (!days) return "Pick at least one day.";
   if (!studyDays(days, today, addDays(today, d.span - 1)).length) return "None of the days you picked fall in that time.";
   if (d.minutes !== 0 && !(Number.isInteger(d.minutes) && d.minutes >= 10 && d.minutes <= MOST_MINUTES)) return "Pick a time between 10 minutes and 16 hours a day, or leave it empty."; // 0: the planner says how much it takes
-  return { goal, level: plain([d.level, ...links].join(" "), 1000), span: d.span, days, minutes: d.minutes };
+  const later = TOMORROW.exec(`${typed}\n${d.level}`);
+  return { goal, level: plain([d.level, ...links].join(" "), 1000), span: d.span, days, minutes: d.minutes, ...(later && { start: addDays(today, later[1] ? 2 : 1) }) };
 }
 export const perWeek = (mask: number) => [0, 1, 2, 3, 4, 5, 6].filter((n) => mask & (1 << n)).length;
 // How a day's time is shared out: a free day gets more, a full one less. Someone has about 10 hours to use in a day, whatever is on
@@ -115,11 +118,13 @@ function studyDays(mask: number, from: string, to: string) {
   return all;
 }
 
+// The first day it can still use: today, or the day it starts if that's to come.
+export const begins = (p: Partial<Pick<Plan, "starts_on">>, today: string) => (p.starts_on && p.starts_on > today ? p.starts_on : today);
 type Pace = Spread & Pick<Plan, "count" | "before" | "ends_on"> & { due?: Plan["due"] };
 const five = (m: number) => Math.max(5, Math.ceil(m / 5 - 1e-9) * 5);
 // Only looks at the days before today, so nothing done today can make today shorter, and filling in yesterday late still counts.
 export function pace(p: Pace, today: string) {
-  const left = Math.max(0, p.count * p.base - p.before), days = p.ends_on ? studyDays(p.days, today, p.ends_on) : [];
+  const left = Math.max(0, p.count * p.base - p.before), days = p.ends_on ? studyDays(p.days, begins(p, today), p.ends_on) : [];
   // Each exam is its own finish line, and the one that asks for the most a day decides.
   const lines = [{ left, room: days.length }, ...(p.due ?? []).filter((x) => x.by >= today).map((x) => ({ left: Math.max(0, x.n * p.base - p.before), room: days.filter((d) => d <= x.by).length }))].filter((x) => x.left > SLACK);
   const done = left <= SLACK, need = Math.max(0, ...lines.map((x) => (x.room ? five((x.left - SLACK) / x.room) : Infinity)));
@@ -145,8 +150,8 @@ export function ways(p: Pace, today: string) {
     kept, topics: Math.floor((p.before + room - kept * p.base) / p.base) };
 }
 // Which day each topic falls on, going at today's pace.
-// A plan that hasn't started, as if it started today.
-export const asIf = (p: Plan, today: string): Plan => (p.ends_on ? p : { ...p, ends_on: p.due.length ? p.due.at(-1)!.by : addDays(today, p.span - 1) });
+// A plan that hasn't been started, as if it was, from the day they want or today.
+export const asIf = (p: Plan, today: string): Plan => (p.ends_on ? p : { ...p, ends_on: p.due.length ? p.due.at(-1)!.by : addDays(begins(p, today), p.span - 1) });
 export type Placed = { i: number; state: "done" | "today" | "later" | "nofit"; day: string | null };
 export function place(p: Pace & Pick<Plan, "now">, today: string): Placed[] {
   const { days, target, loads, uneven } = pace(p, today), on = days[0] === today;
@@ -215,7 +220,7 @@ async function reorder(q: Query, me: string, today: string, p: Plan) {
   const kept = reached(p), all = await q<Topic & { exam_id: string | null; day: string | null }>("select d.topic, d.task, d.sources, d.exam_id::text, e.day::text from plan_days d left join exams e on e.id = d.exam_id where d.plan_id = $1 order by d.n", [p.id]);
   const rest = all.slice(kept).filter((t) => t.day && t.day > today), exams = [...new Map(rest.map((t) => [t.exam_id!, { id: t.exam_id!, day: t.day! }])).values()].sort((a, b) => (a.day < b.day ? -1 : 1));
   const left = new Map(exams.map((e) => [e.id, rest.filter((t) => t.exam_id === e.id)])), last = exams.at(-1)?.day;
-  const order = last ? arrange(exams.map((e) => ({ ...e, share: left.get(e.id)!.length, most: left.get(e.id)!.length })), spread({ ...p, daily: Math.max(p.base, p.daily), ends_on: addDays(last, -1) }, examDays(p.days, today, last))) : [];
+  const order = last ? arrange(exams.map((e) => ({ ...e, share: left.get(e.id)!.length, most: left.get(e.id)!.length })), spread({ ...p, daily: Math.max(p.base, p.daily), ends_on: addDays(last, -1) }, examDays(p.days, begins(p, today), last))) : [];
   // More topics than days: the extra ones go in once every earlier exam is over, so they only squeeze their own, and the pace makes room.
   for (const e of exams) order.splice(1 + Math.max(-1, ...exams.filter((x) => x.day < e.day).map((x) => order.lastIndexOf(x.id))), 0, ...(Array(left.get(e.id)!.length - order.filter((id) => id === e.id).length).fill(e.id) as string[]));
   const days = order.map((id, i) => { const { topic, task, sources } = left.get(id)!.shift()!; return { n: kept + i + 1, topic, task, sources, exam_id: id }; });
@@ -248,7 +253,7 @@ async function settleOne(q: Query, me: string, today: string, p: Plan): Promise<
   const minutes = p.eased && g.ends_on >= today ? Math.max(g.target, target) : target;
   const same = g.target === minutes && g.days === p.days;
   if (same && g.ends_on === p.ends_on) return;
-  if (g.starts_on === today || (same && g.ends_on >= today)) await q("update goals set target_minutes = $2, ends_on = $3::date, days = $4 where id = $1", [g.id, minutes, p.ends_on, p.days]);
+  if (g.starts_on >= today || (same && g.ends_on >= today)) await q("update goals set target_minutes = $2, ends_on = $3::date, days = $4 where id = $1", [g.id, minutes, p.ends_on, p.days]);
   else {
     // Past days keep the time they had. Anything already studied today moves along with the goal.
     const [next] = await q<{ id: string }>(
@@ -259,12 +264,23 @@ async function settleOne(q: Query, me: string, today: string, p: Plan): Promise<
   }
 }
 
-// One tap turns the draft into a goal with a study time, starting today.
+// Moves its first day. Once it's going, that only works while nothing was done before the new one: then those days were never part of it.
+export async function startOn(q: Query, me: string, today: string, p: Plan, day: string) {
+  if (!isDate(day) || day < today || day > addDays(today, MOST_SPAN) || (p.due.length && !studyDays(p.days, day, p.due.at(-1)!.by).length)) return false;
+  if (p.state !== "active") return (await q("update plans set starts_on = $3::date where id = $2 and user_id = $1 and state = 'draft' returning id", [me, p.id, day])).length > 0;
+  const line = "goal_id in (select id from goals where coalesce(line, id) = $2)";
+  if ((await q(`select 1 from plan_days where plan_id = $1 and done_on < $3::date union all select 1 from checkins where ${line} and day < $3::date union all select 1 from sessions where ${line} and day < $3::date`, [p.id, p.goal_id, day])).length) return false;
+  await q("with v as (select id, id = first_value(id) over (order by starts_on desc) as newest from goals where coalesce(line, id) = $1) update goals g set starts_on = case when newest then $2::date else starts_on end, ends_on = case when newest then ends_on else starts_on - 1 end from v where v.id = g.id", [p.goal_id, day]);
+  await q("update plans set ends_on = case when exams then ends_on else $2::date + (ends_on - starts_on) end, starts_on = $2::date, room = null where id = $1", [p.id, day]);
+  await (p.exams ? rearrange(q, me, today) : settle(q, me, today));
+  return true;
+}
+// One tap turns the draft into a goal with a study time, starting today or on the day they picked.
 export async function usePlan(q: Query, me: string, today: string, sees: Sees) {
   const made = await q(
     `with p as (select * from plans where user_id = $1 and state = 'draft' and (trimming_at is null or trimming_at < now() - interval '6 minutes') and (select count(*) from plans a where a.user_id = $1 and a.state = 'active') < $5
          and (select count(*) from goals g where g.user_id = $1 and g.starts_on <= $2::date and (g.ends_on is null or g.ends_on >= $2::date)) < $4),
-       g as (insert into goals (user_id, title, days, target_minutes, starts_on, ends_on, sees) select user_id, left(goal, 60), days, coalesce(daily_minutes, base_minutes), $2::date, $2::date + coalesce(span, weeks * 7) - 1, $3 from p returning id, starts_on, ends_on)
+       g as (insert into goals (user_id, title, days, target_minutes, starts_on, ends_on, sees) select user_id, left(goal, 60), days, coalesce(daily_minutes, base_minutes), greatest(starts_on, $2::date), greatest(starts_on, $2::date) + coalesce(span, weeks * 7) - 1, $3 from p returning id, starts_on, ends_on)
      update plans set state = 'active', goal_id = g.id, starts_on = g.starts_on, ends_on = g.ends_on from g where plans.id = (select id from p) and plans.state = 'draft' returning plans.id`, [me, today, sees, MOST_GOALS, MOST_PLANS]);
   if (made.length) await rearrange(q, me, today); // exam dates may have changed since it was written
   return made.length > 0;

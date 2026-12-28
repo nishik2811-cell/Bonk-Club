@@ -138,3 +138,8 @@ test("something ticked off on another day can still be found on its day, and rem
   assert.deepEqual((await c.todosOf(q, u, D(3), D(1))).map((x) => [x.title, x.done]), [["Lab file", true]]); assert.deepEqual(await c.todosOf(q, u, D(3)), []);
   await c.removeTodo(q, u, t.id); assert.deepEqual(await c.todosOf(q, u, D(3), D(1)), []);
 });
+test("an exam plan can start later too, but not after the last exam", async () => {
+  const u = await person(); await exam(u, "Maths", 8); const made = (await ai.askForPlan(q, u, { ...want, span: 8 }, T)) as { id: string }; await ai.draftPlan(q, made.id, { ...want, span: 8 }, T, await ai.examsAhead(q, u, T));
+  const d = (await p.newPlan(q, u, T))!; assert.equal(await p.startOn(q, u, T, d, D(8)), false); assert.equal(await p.startOn(q, u, T, d, D(2)), true); assert.equal(await p.usePlan(q, u, T, "me"), true);
+  const a = await now(u); assert.deepEqual([a.starts_on, a.ends_on, p.pace(a, T).days[0], p.pace(a, T).days.length], [D(2), D(7), D(2), 6]);
+});

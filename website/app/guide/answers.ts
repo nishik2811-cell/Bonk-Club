@@ -37,6 +37,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
     ["Why do some days get more time?", "Free days get more, and days with classes, to-dos, exams, goals or other plans get less. Keep your *Timetable* and *To do* up to date and it follows from the next day."],
     ["What if a goal and a plan cover the same thing?", "The planner says so in the new plan's chat and asks what you want: keep it in both, only revise it here, or leave it out."],
     ["How do I change a plan?", "Open the plan and tell it in the chat, like “I was sick for two days” or “make it 6 weeks”. It only changes days you haven't started."],
+    ["Can a plan start tomorrow, or later?", "Yes. Pick its *First day* just before you press *Use this plan*, or tell it in the chat, like “start from tomorrow”. That works after starting it too, as long as you haven't done anything from it yet."],
     ["What if I miss a day?", "The plan fixes itself. The time you missed is shared over the days left, and if it doesn't fit any more, it asks you what to do."],
   ] },
   calendar: { what: "Exams, dates and things you do every week.", answers: [

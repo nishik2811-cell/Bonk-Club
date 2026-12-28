@@ -8,7 +8,7 @@ import { Accept, Chat, Choose, OtherPlans, PlanForm, RemovePlan, TakeIn, Waiting
 import { aimsOf } from "@/lib/aims";
 import { addDays, dayFor, daysText, minutesText } from "@/lib/days";
 import { query } from "@/lib/db";
-import { activePlans, asIf, examDays, MOST_PLANS, MOST_TRIMS, newPlan, pace, plansLeft, topicsOf, ways, type Plan } from "@/lib/plan";
+import { activePlans, asIf, begins, examDays, MOST_PLANS, MOST_TRIMS, newPlan, pace, plansLeft, topicsOf, ways, type Plan } from "@/lib/plan";
 import { aiReady, examsAhead } from "@/lib/planner";
 import { ASK_CALENDAR, chatOf } from "@/lib/plan-chat";
 import { isAssignment, isPaper } from "@/lib/lectures";
@@ -32,7 +32,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
     const { fits, each, most, uneven } = pace(plan, today), w = ways(plan, today), ticked = doneCount(plan, topics), done = Math.min(1, Math.max(plan.now / (plan.count * plan.base), ticked / plan.count));
     return (
       <>
-        <Hero on="planner"><p className="tag">Until {shortDay(plan.ends_on!)} · {daysText(plan.days)}</p><h1>{plan.goal}</h1></Hero>
+        <Hero on="planner"><p className="tag">{plan.starts_on! > today && `Starts ${shortDay(plan.starts_on!)} · `}Until {shortDay(plan.ends_on!)} · {daysText(plan.days)}</p><h1>{plan.goal}</h1></Hero>
         <section className="page">
           {back}
           <div className="bar" role="progressbar" aria-label="How much of the plan is done" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(done * 100)}><i style={{ width: `${done * 100}%` }} /></div>
@@ -54,19 +54,19 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
     );
   }
   if (plan?.state === "working") return <><Hero on="planner"><h1>Writing your plan</h1></Hero><section className="page">{back}<Waiting>{plan.exams ? "Looking up your subjects and sharing the days out between them." : `Looking up “${plan.goal}” and putting the days in order.`} It can take a few minutes, and you can leave this page.</Waiting></section></>;
-  const how = plan?.state === "draft" ? pace(asIf(plan, today), today) : undefined, days = plan?.state === "draft" ? Math.min(plan.count, examDays(plan.days, today, plan.due.length ? addDays(plan.due.at(-1)!.by, 1) : addDays(today, plan.span)).length) : 0;
+  const how = plan?.state === "draft" ? pace(asIf(plan, today), today) : undefined, days = plan?.state === "draft" ? Math.min(plan.count, examDays(plan.days, begins(plan, today), plan.due.length ? addDays(plan.due.at(-1)!.by, 1) : addDays(begins(plan, today), plan.span)).length) : 0;
   if (plan?.state === "draft" && how) return (
     <>
       <Hero on="planner"><p className="tag">Your plan is ready</p><h1>{plan.goal}</h1></Hero>
       <section className="page">
         {back}
-        <p>{days === 1 ? "1 day" : `${days} days`} of {how.uneven && "about "}{minutesText(plan.daily)}{plan.count > days && ` in ${how.uneven ? "short" : Math.round(plan.daily / plan.base)} sittings`}, starting today. That leaves room up to {minutesText(how.most)} a day for catching up if you miss one.</p>
+        <p>{days === 1 ? "1 day" : `${days} days`} of {how.uneven && "about "}{minutesText(plan.daily)}{plan.count > days && ` in ${how.uneven ? "short" : Math.round(plan.daily / plan.base)} sittings`}, starting {begins(plan, today) === today ? "today" : begins(plan, today) === addDays(today, 1) ? "tomorrow" : `on ${shortDay(begins(plan, today))}`}. That leaves room up to {minutesText(how.most)} a day for catching up if you miss one.</p>
         {plan.note && <p className="quiet"><Linked text={plan.note} plans={rest} /></p>}
         {plan.lectures.length > 0 && <><h2 className="tag soft">Your lectures</h2><ul className="chosen">{plan.lectures.map((l) => <li key={`${l.exam} ${l.name}`}><span><Name name={l.name} file={l} /></span><small>{exams.flatMap((e) => (e.id === l.exam ? `${e.subject}, ` : []))}{isPaper(l) && (isAssignment(l.name) ? "Assignment, " : "Question paper, ")}{l.pages} {l.pages === 1 ? "page" : "pages"}{l.hours && `, ${l.hard === 3 ? "hard" : l.hard === 1 ? "easy" : "medium"}, about ${minutesText(Math.round(l.hours * 60))}`}{!l.text && ". Only pictures, so what's in it couldn't be read"}</small></li>)}</ul></>}
         {aiReady() && <Chat plan={plan.id} had={plan.lectures.map((l) => l.name)} first={`Does this look right? Tell me what to change: longer or shorter, other days, less time, or something you already know. ${plan.lectures.length ? "Add another lecture with +." : "There are no lectures in this plan. Add yours with + and I'll write it again from them."}`} said={said} busy={plan.trimming} hint="Make it 6 weeks" others={rest} />}
         <NextDays plan={plan} today={today} />
         {others}
-        <Accept wait={plan.trimming} />
+        <Accept wait={plan.trimming} start={begins(plan, today)} today={today} />
         <h2 className="tag soft">Day by day</h2>
         <Topics plan={plan} topics={topics} today={today} />
         <h2 className="tag soft">Where it comes from</h2>

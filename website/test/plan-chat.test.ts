@@ -225,3 +225,28 @@ test("a new plan knows the other ones: what they have is left out and says so, a
   const [now] = await p.activePlans(q, u, D(0)); assert.deepEqual([now.id, now.span, now.minutes, now.ends_on, now.lectures.map((x) => x.name)], [a.id, 10, 120, D(9), ["L27 FD", "L30 Locks", "L33 PHP", "T1 Q. Paper"]]);
   assert.equal(await p.newPlan(q, u, D(0)), undefined); assert.match(asks[0], /Take in their plan "web"/); assert.doesNotMatch(asks[0], /Their other plans/); assert.match((await chat.chatOf(q, a.id)).at(-1)!.text, /“web” is part of this plan now/);
 });
+
+test("a plan starts on the day they say, before it's going or after, and the days before it were never missed", async () => {
+  const { dayItems } = await import("../lib/goals.ts"), hello = { say: "Tomorrow it is.", change: "", start: D(1) };
+  const u = await draft({ span: 7 }), first = await tell(u, D(0), "start from tomorrow", hello); assert.deepEqual([first.now.starts_on, asks.length, first.now.count], [D(1), 1, 7], "nothing is written again for that");
+  assert.match(asks[0], /Today is Mon 2026-12-21, and it's set to start on 2026-12-21/); assert.equal(p.place(p.asIf(first.now, D(0)), D(0))[0].day, D(1));
+  await p.usePlan(q, u, D(0), "me"); let a = (await p.activePlan(q, u, D(0)))!; assert.deepEqual([a.starts_on, a.ends_on, p.place(a, D(0)).map((x) => x.day)], [D(1), D(7), [1, 2, 3, 4, 5, 6, 7].map(D)]);
+  await p.settle(q, u, D(0)); assert.deepEqual(await dayItems(q, u, D(0)), []); assert.equal((await dayItems(q, u, D(1))).length, 1);
+  // Started on the wrong day, and a day was missed since.
+  const v = await draft({ span: 7 }); await p.usePlan(q, v, D(0), "me"); await p.settle(q, v, D(1)); await p.settle(q, v, D(2)); assert.equal((await dayItems(q, v, D(1))).length, 1);
+  a = (await tell(v, D(2), "it should have started today", { ...hello, start: D(2) })).now; assert.deepEqual([a.starts_on, a.ends_on, p.pace(a, D(2)).fits], [D(2), D(8), true]);
+  for (const k of [0, 1]) assert.deepEqual(await dayItems(q, v, D(k)), []); assert.deepEqual((await dayItems(q, v, D(2))).map((i) => i.target_minutes), [a.daily]);
+  a = (await tell(v, D(2), "no, tomorrow", { ...hello, start: D(3) })).now; assert.deepEqual([a.starts_on, (await dayItems(q, v, D(2))).length, (await dayItems(q, v, D(3))).length], [D(3), 0, 1]);
+  a = (await tell(v, D(2), "today after all", { ...hello, start: D(2) })).now; assert.deepEqual([a.starts_on, (await dayItems(q, v, D(2))).length], [D(2), 1]);
+  await q("insert into sessions (goal_id, day, added_minutes) select max(id), $2::date, 30 from goals where user_id = $1 and starts_on <= ends_on", [v, D(2)]); // now it has begun
+  const no = await tell(v, D(2), "start tomorrow", { ...hello, start: D(3) }); assert.equal(no.now.starts_on, D(2)); assert.match(no.said.at(-1)!, /already done before Thu, Dec 24/);
+  assert.equal(await p.startOn(q, v, D(2), no.now, D(1)), false); assert.equal(await p.startOn(q, u, D(0), no.now, D(4)), false);
+});
+test("a plan that starts later can be written again, from its first day", async () => {
+  const u = await draft({ span: 7 }), { now } = await tell(u, D(0), "5 days, from Wednesday", { say: "Okay.", change: "", start: D(2), length: "5 days" });
+  assert.deepEqual([now.starts_on, now.span, now.count], [D(2), 5, 5]); assert.match(asks[1], /1 is Wed 2026-12-23/);
+});
+test("\"start tomorrow\" counts when it's said while asking for the plan", () => {
+  const at = (goal: string, level = "") => (p.cleanPlan({ goal, level, span: 7, days: [0, 1, 2, 3, 4, 5, 6], minutes: 60 }, D(0)) as p.PlanInput).start;
+  assert.deepEqual([at("ML course, start from tomorrow"), at("ML course", "starting tomorow"), at("ML course from the day after tomorrow"), at("Finish by tomorrow"), at("Learn Rust from scratch")], [D(1), D(1), D(2), undefined, undefined]);
+});
