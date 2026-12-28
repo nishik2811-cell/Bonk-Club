@@ -8,8 +8,8 @@ import { NewDay } from "../new-day";
 import { Classroom } from "../classroom";
 import { DayTick, PlanToday } from "../planner/parts";
 import { ClassesToday } from "../timetable/today";
-import { ExamList, Todos } from "../calendar/calendar-ui";
-import { examsOf, inDays, todosOf } from "@/lib/calendar";
+import { ExamList, TodoList, Todos } from "../calendar/calendar-ui";
+import { examsOf, inDays, pastTodos, todosOf } from "@/lib/calendar";
 import { minutes, timetableOf } from "@/lib/timetable";
 import { addDays, dayFor, weekday } from "@/lib/days";
 import { query } from "@/lib/db";
@@ -31,13 +31,14 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const today = dayFor(person), before = addDays(today, -1);
   await award(query, person.id, await facts(query, person.id, person));
   const [items, earlier, goals, [mine], friends, badges, plans, classes, { timer }] = await Promise.all([dayItems(query, person.id, today), dayItems(query, person.id, before), myGoals(query, person.id, today), progress(query, person.id, [person.id], person), friendsNow(query, person.id, person), badgesOf(query, person.id), activePlans(query, person.id, today), timetableOf(query, person.id), timerNow(query, person.id)]);
-  const [ready, steps, todos, exams, hits] = await Promise.all([recapReady(query, person.id, today), person.guide < 2 ? firstSteps(query, person.id) : null, todosOf(query, person.id, today), examsOf(query, person.id, today), lately(query, person.id, today)]);
+  const [ready, steps, todos, late, exams, hits] = await Promise.all([recapReady(query, person.id, today), person.guide < 2 ? firstSteps(query, person.id) : null, todosOf(query, person.id, today), pastTodos(query, person.id, before, before), examsOf(query, person.id, today), lately(query, person.id, today)]);
   const topics = await Promise.all(plans.map((p) => topicsOf(query, p.id)));
   const now = minutes(new Intl.DateTimeFormat("en-GB", { timeZone: person.time_zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()));
   const fresh = badges.filter((b) => b.fresh).at(-1)?.badge;
-  const done = items.filter((i) => i.done).length, doneBefore = earlier.filter((i) => i.done).length;
-  const streak = mine && mine.streak > 0 && <><b>{mine.streak}-day streak</b>{items.length > 0 && done < items.length && " · finish today to make it " + (mine.streak + 1)}</>;
-  const heading = !items.length ? (goals.length ? "Nothing set for today." : `Welcome, ${person.name}.`) : done === items.length ? "All done today." : `${done} of ${items.length} done`;
+  // The numbers count goals and to-dos: today's, late ones and whatever was ticked today. The streak only ever looks at goals.
+  const all = [...items, ...todos.filter((t) => t.done || (t.day && t.day <= today))], done = all.filter((i) => i.done).length, was = [...earlier, ...late];
+  const streak = mine && mine.streak > 0 && <><b>{mine.streak}-day streak</b>{items.some((i) => !i.done) && " · finish today's goals to make it " + (mine.streak + 1)}</>;
+  const heading = !all.length ? (goals.length ? "Nothing set for today." : `Welcome, ${person.name}.`) : done === all.length ? "All done today." : `${done} of ${all.length} done`;
   const top = <Hero on="today"><p className="tag">{longDay(today)}</p><h1>{heading}</h1>{streak && <p className="streak-line">{streak}</p>}</Hero>;
   return (
     <>
@@ -55,12 +56,13 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
         <p className="quiet"><Link href="/todo">Your whole to-do list</Link>, with your plans and long-term goals</p>
         <Classroom person={person} said={(await searchParams).classroom} />
         {exams.length > 0 && <><h2 className="tag soft"><Link href="/calendar">Exams coming up</Link></h2><ExamList exams={exams.slice(0, 4).map((e) => ({ ...e, when: inDays(e.day, today) }))} /></>}
-        {earlier.length > 0 && (
+        {was.length > 0 && (
           <details className="earlier" open={Boolean(mine?.rescue)}>
-            <summary>Yesterday: {doneBefore} of {earlier.length} done</summary>
+            <summary>Yesterday: {was.filter((i) => i.done).length} of {was.length} done</summary>
             {mine && mine.rescue > 1 ? <p className="rescue">Did you do these but forget to tick them? Tick them here to keep your {mine.rescue}-day streak.</p>
               : <p className="quiet">Forgot to tick something? You can fill it in any time. <Link href="/todo#older">Older days</Link></p>}
-            <DayList items={earlier} day={before} />
+            {earlier.length > 0 && <DayList items={earlier} day={before} />}
+            <TodoList todos={late} today={today} day={before} />
           </details>
         )}
         {fresh && <Link className="earned" href="/profile"><Badge badge={fresh} /><span><b>New badge: {BADGES[fresh].name}</b><small>Share it with your friends</small></span></Link>}
