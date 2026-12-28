@@ -2,7 +2,7 @@
 // it's read from where it already is, so it's never out of step. "news_seen" is when they last pressed Read all, and "news_read" the ones they opened since.
 import type { Query } from "./db.ts";
 import { inDays } from "./calendar.ts";
-import { dueText } from "./classroom.ts";
+import { dueShown, dueText } from "./classroom.ts";
 import { dayFor, type Local } from "./days.ts";
 import { DID, type Hit } from "./friends.ts";
 import { BADGES } from "./profile.ts";
@@ -29,7 +29,7 @@ export async function newsOf(q: Query, me: string, zone: Local & { time_zone: st
   return rows.map((r) => ({ key: `${r.kind}-${r.id}`, at: r.at, fresh: r.fresh, answer: r.kind === "ask" || r.kind === "group", ...say(r, zone, today) }));
 }
 function say(r: Row, zone: Local & { time_zone: string }, today: string): { title: string; note?: string; url: string } {
-  const work = (what: string) => ({ title: `${what}: ${r.name}`, note: [r.note, r.day && dueText(Date.parse(r.day), Date.now(), zone)].filter(Boolean).join(" · "), url: r.link ?? "/todo" });
+  const work = (what: string) => ({ title: `${what}: ${r.name}`, note: [r.note, r.day && dueText(dueShown(Date.parse(r.day), zone), Date.now(), zone)].filter(Boolean).join(" · "), url: r.link ?? "/todo" });
   switch (r.kind) {
     case "ask": return { title: `${r.name} wants to be friends`, url: "/friends" };
     case "group": return { title: `You're asked to join ${r.name}`, url: "/friends" };

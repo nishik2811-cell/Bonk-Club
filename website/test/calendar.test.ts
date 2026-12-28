@@ -148,6 +148,7 @@ test("a to-do or homework after midnight is under the evening before, says its r
   assert.deepEqual((await c.todosOf(q, u, D(1))).map((t) => [t.title, t.night, timeOf(t)]), [["Any", false, null], ["Lunch", false, "13:00"], ["Night", true, `01:00 on ${shortDay(D(2))}`]]);
   await q("insert into classroom (user_id, token) values ($1, 'x')", [u]);
   await q("insert into homework (user_id, course_id, id, course, title, due_at) values ($1, '1', 'n', 'CS', 'Late lab', $2)", [u, `${D(2)}T01:30+05:30`]);
+  await q("insert into homework (user_id, course_id, id, course, title, due_at) values ($1, '1', 'm', 'Maths', 'Sheet', $2)", [u, `${D(3)}T00:00+05:30`]); // midnight is the end of the day before
   const notes = async (day_ends: number) => (await c.entriesOf(q, u, { time_zone: "Asia/Kolkata", day_ends }, T, T, D(3))).filter((e) => e.kind === "homework").map((e) => [e.day, e.note]);
-  assert.deepEqual([await notes(4), await notes(0)], [[[D(1), `CS · 01:30 on ${shortDay(D(2))}`]], [[D(2), "CS · 01:30"]]]);
+  assert.deepEqual([await notes(4), await notes(0)], [[[D(1), `CS · 01:30 on ${shortDay(D(2))}`], [D(2), "Maths · 23:59"]], [[D(2), "CS · 01:30"], [D(2), "Maths · 23:59"]]]);
 });

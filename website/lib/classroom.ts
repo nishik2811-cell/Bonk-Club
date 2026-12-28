@@ -190,6 +190,8 @@ export const hideAll = (q: Query, me: string, late: boolean) => q(`update homewo
 export const showWork = (q: Query, me: string) => q("update homework set hidden = false where user_id = $1", [me]);
 export const hiddenWork = async (q: Query, me: string) => (await q<{ n: number }>("select count(*)::int as n from homework where user_id = $1 and hidden", [me]))[0].n;
 
+// Work due at exactly midnight is shown a minute early, as 23:59, so nobody thinks they have the whole next day.
+export const dueShown = (due: number, local: Local) => (new Intl.DateTimeFormat("en-GB", { timeZone: zoneOf(local), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(due) === "00:00" ? due - 60e3 : due);
 // Today and tomorrow as they count them, always with the real date: 1am is still tonight, but the clock says it's the next day.
 export function dueText(due: number, now: number, local: Local) {
   const zone = zoneOf(local), at = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en", { timeZone: zone, day: "numeric", month: "short", ...how }).format(due);

@@ -1,7 +1,7 @@
 // Exams, one-off things to do, and one view of everything that has a date. Only the person themself ever sees any of this.
 import type { Query } from "./db.ts";
 import { aimsOf } from "./aims.ts";
-import { homeworkOf } from "./classroom.ts";
+import { dueShown, homeworkOf } from "./classroom.ts";
 import { addDays, dayFor, daysOf, EVERY_DAY, isDate, isLate, isSpan, REMINDERS, timeOf, weekday, zoneOf, type Local } from "./days.ts";
 import { cleanColor, named, type Color } from "./named.ts";
 import { activePlans, onCalendar, place, plain, rearrange, topicsOf } from "./plan.ts";
@@ -126,7 +126,11 @@ export async function entriesOf(q: Query, me: string, zone: Local, today: string
   const time = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: zoneOf(zone), hour: "2-digit", minute: "2-digit" }).format(t), topics = await Promise.all(plans.map((p) => topicsOf(q, p.id)));
   const all: Entry[] = [
     ...exams.map((e) => ({ day: e.day, kind: "exam" as const, id: e.id, title: e.subject, color: e.color, note: [e.at, FEELS[e.feel]].filter(Boolean).join(" · ") })),
-    ...homework.flatMap((h) => (h.due === null ? [] : [{ day: dayFor(zone, new Date(h.due)), kind: "homework" as const, id: h.id, title: h.title, note: `${h.course} · ${typeof zone !== "string" && isLate(zone, new Date(h.due)) ? timeOf({ day: dayFor(zone, new Date(h.due)), at: time(h.due), night: true }) : time(h.due)}`, link: h.link }])),
+    ...homework.flatMap((h) => {
+      if (h.due === null) return [];
+      const due = dueShown(h.due, zone), day = dayFor(zone, new Date(due)), night = typeof zone !== "string" && isLate(zone, new Date(due));
+      return [{ day, kind: "homework" as const, id: h.id, title: h.title, note: `${h.course} · ${timeOf({ day, at: time(due), night })}`, link: h.link }];
+    }),
     ...byTime([...again, ...todos]).map((t) => ({ day: t.day!, kind: "todo" as const, id: t.id, title: t.title, note: t.days || t.at ? ["To do", timeOf(t), daysOf(t)].filter(Boolean).join(" · ") : "", color: t.color, done: t.done, repeats: t.days > 0 })),
     ...aims.filter((a) => !a.done).map((a) => ({ day: a.ends_on, kind: "aim" as const, id: a.id, title: a.title, note: "Long-term goal", link: "/goals" })),
     ...plans.flatMap((plan, n) => { // only what they asked the planner to put here

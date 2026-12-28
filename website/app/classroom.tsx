@@ -3,7 +3,7 @@ import { checkClassroom, hideAll, hideWork, showWork } from "./classroom-actions
 import { CheckButton } from "./classroom-ui";
 import type { Person } from "@/lib/auth";
 import { zoneOf, type Local } from "@/lib/days";
-import { dueText, hiddenWork, homeworkOf, isPost, isStale, linkOf, sync, type Homework } from "@/lib/classroom";
+import { dueShown, dueText, hiddenWork, homeworkOf, isPost, isStale, linkOf, sync, type Homework } from "@/lib/classroom";
 import { query } from "@/lib/db";
 import { TROUBLE } from "@/lib/named";
 import { googleReady } from "@/lib/google";
@@ -37,7 +37,7 @@ export async function Classroom({ person, said }: { person: Person; said?: strin
 }
 const HideAll = ({ late, n }: { late: boolean; n: number }) => <form className="hide-all" action={hideAll.bind(null, late)}><button className="plain">Hide all {n}</button></form>;
 function Work({ of, zone, now }: { of: Homework[]; zone: Local; now: number }) {
-  const when = (w: Homework) => (w.due !== null ? dueText(w.due, now, zone) : w.posted && `Given ${new Intl.DateTimeFormat("en-GB", { timeZone: zoneOf(zone), day: "numeric", month: "short" }).format(w.posted)}`);
+  const when = (w: Homework) => (w.due !== null ? dueText(dueShown(w.due, zone), now, zone) : w.posted && `Given ${new Intl.DateTimeFormat("en-GB", { timeZone: zoneOf(zone), day: "numeric", month: "short" }).format(w.posted)}`);
   return <ul className="homework">{of.map((w) => <li key={w.id} className={w.due !== null && w.due < now ? "late" : undefined}><div>{w.link ? <a href={w.link} target="_blank" rel="noopener noreferrer">{w.title}<span className="sr"> (opens Classroom)</span></a> : <b>{w.title}</b>}<small>{w.course}</small></div><span>{when(w)}</span><form action={hideWork.bind(null, w.id)}><button className="plain">{isPost(w) ? "Done" : "Hide"}<span className="sr"> {w.title}</span></button></form></li>)}</ul>;
 }
 // One kind of work: the first few in plain sight, and the rest folded under them.
