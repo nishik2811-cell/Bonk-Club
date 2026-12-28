@@ -60,7 +60,7 @@ export function cleanPlan(d: { goal: string; level: string; span: number; days: 
 export const perWeek = (mask: number) => [0, 1, 2, 3, 4, 5, 6].filter((n) => mask & (1 << n)).length;
 // How a day's time is shared out: a free day gets more, a full one less. Someone has about 10 hours to use in a day, whatever is on
 // it comes off that, and even the fullest day keeps a little. ponytail: a to-do is half an hour and an exam three; ask how long if that's too rough.
-const USABLE = 600, LEAST = 120, EVEN = 45, TODO = 30, EXAM = 180; // plans of up to EVEN minutes a day fit anywhere, so they stay the same every day
+const USABLE = 600, LEAST = 120, EVEN = 45, EXAM = 180, TODO = "case when ends is null then 30 else (extract(epoch from ends - at)::int / 60 + 1440) % 1440 end"; // a to-do's own time, or half an hour // plans of up to EVEN minutes a day fit anywhere, so they stay the same every day
 export const freeOn = (room: Room | null | undefined, days: string[], daily: number) => days.map((d) => (!room || daily <= EVEN ? USABLE : Math.max(LEAST, USABLE - room.week[weekday(d)] - (room.dates[d] ?? 0))));
 const differ = (free: number[], by = 1) => free.length > 0 && Math.max(...free) > Math.min(...free) * by;
 export const lopsided = (room: Room | null, days: string[]) => differ(freeOn(room, days, EVEN + 1), 1.5); // enough to give the free days more topics
@@ -80,13 +80,13 @@ export async function roomOf(q: Query, me: string, today: string, from = today, 
     // Another plan's time changes from day to day, so it counts with its usual time.
     q<{ days: number; minutes: number; ends_on: string | null }>(`select distinct on (coalesce(g.line, g.id)) g.days, coalesce(p.daily_minutes, p.base_minutes, g.target_minutes) as minutes, g.ends_on::text from goals g left join plans p on p.goal_id = coalesce(g.line, g.id) and p.state = 'active'
       where g.user_id = $1 and (g.ends_on is null or g.ends_on > $2::date) and g.target_minutes is not null and coalesce(g.line, g.id) is distinct from $3::bigint order by coalesce(g.line, g.id), g.starts_on desc`, [me, today, but]),
-    q<{ days: number }>("select days from todos where user_id = $1 and days > 0 and (until is null or (until >= $2::date and days < 127))", [me, today]),
+    q<{ days: number; minutes: number }>(`select days, ${TODO} as minutes from todos where user_id = $1 and days > 0 and (until is null or (until >= $2::date and days < 127))`, [me, today]),
     q<{ day: string; minutes: number }>(`select day::text, sum(m)::int as minutes from (select day, ${TODO} as m from todos where user_id = $1 and days = 0 union all select d::date, ${TODO} from todos, generate_series(day::timestamp, until::timestamp, '1 day') d where user_id = $1 and days = 127 union all select day, ${EXAM} from exams where user_id = $1) x where day between $2::date and $3::date group by day`, [me, from, addDays(today, MOST_SPAN)])]);
   const room: Room = { on: today, week: Array(7).fill(0), classes: Array(7).fill(0), dates: Object.fromEntries(dates.map((d) => [d.day, d.minutes])) };
   const ends = Array(7).fill(0); // classes at the same time count once
   for (const c of [...(t?.classes ?? [])].filter((c) => c.kind !== "break").sort((a, b) => a.from - b.from)) { room.classes[c.day] += Math.max(0, c.to - Math.max(c.from, ends[c.day])); ends[c.day] = Math.max(ends[c.day], c.to); }
   for (const g of goals) if (g.ends_on) for (let d = from; d <= g.ends_on; d = addDays(d, 1)) { if (isDay(g.days, d)) room.dates[d] = (room.dates[d] ?? 0) + g.minutes; }
-  room.week = room.classes.map((m, i) => m + [...goals.filter((g) => !g.ends_on), ...again.map((a) => ({ ...a, minutes: TODO }))].reduce((n, g) => n + (g.days & (1 << i) ? g.minutes : 0), 0));
+  room.week = room.classes.map((m, i) => m + [...goals.filter((g) => !g.ends_on), ...again].reduce((n, g) => n + (g.days & (1 << i) ? g.minutes : 0), 0));
   return room;
 }
 export const baseFor = (most: number) => Math.max(5, Math.floor((most * 0.8) / 5) * 5); // the rest is room for catching up

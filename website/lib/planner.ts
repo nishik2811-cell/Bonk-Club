@@ -195,15 +195,17 @@ async function aimed(q: Query, me: string, today: string, but: string | null, se
   const other = (g: { title: string }) => g.title.toLowerCase() !== self.slice(0, 60).toLowerCase();
   return { names: [...goals, ...aims].filter(other).map((g) => g.title), lines: [...goals.filter(other).map((g) => `- Goal: ${g.title}, ${daysText(g.days)}${g.target ? `, ${minutesText(g.target)} a day` : ""}`), ...aims.filter(other).map((a) => `- Long-term goal until ${a.ends_on}: ${a.title}`)] };
 }
+type Timed = { title: string; at: string | null; ends: string | null };
 export async function around(q: Query, me: string, today: string, but: string | null = null) {
   const [goals, todos, again, exams, [table]] = await Promise.all([
     aimed(q, me, today, but),
-    q<{ title: string; day: string }>("select title, day::text from todos where user_id = $1 and days = 0 and done_on is null and day between $2::date and $2::date + 21 order by day, id limit 20", [me, today]),
-    q<{ title: string; days: number; from: string; until: string | null }>("select title, days, day::text as from, until::text from todos where user_id = $1 and days > 0 and (until is null or until >= $2::date) order by id limit 20", [me, today]),
+    q<Timed & { day: string }>("select title, day::text, to_char(at, 'HH24:MI') as at, to_char(ends, 'HH24:MI') as ends from todos where user_id = $1 and days = 0 and done_on is null and day between $2::date and $2::date + 21 order by day, id limit 20", [me, today]),
+    q<Timed & { days: number; from: string; until: string | null }>("select title, days, day::text as from, until::text, to_char(at, 'HH24:MI') as at, to_char(ends, 'HH24:MI') as ends from todos where user_id = $1 and days > 0 and (until is null or until >= $2::date) order by id limit 20", [me, today]),
     examsAhead(q, me, today),
     q<{ classes: { day: number; from: number; to: number; kind: string }[] }>("select classes from timetables where user_id = $1", [me])]);
+  const named = (t: Timed) => `${t.title}${t.at ? `, ${t.ends ? `${t.at} to ${t.ends}` : `at ${t.at}`}` : ""}`;
   const classes = WEEKDAYS.flatMap((d, i) => { const m = (table?.classes ?? []).filter((c) => c.day === i && c.kind !== "break").reduce((n, c) => n + c.to - c.from, 0); return m ? [`${d} ${minutesText(m)}`] : []; });
-  return [...goals.lines, ...todos.map((t) => `- To do on ${t.day}: ${t.title}`), ...again.map((t) => isSpan(t) ? `- To do from ${t.from} to ${t.until}: ${t.title}` : `- To do every week (${daysText(t.days)}): ${t.title}`), ...exams.map((e) => `- Exam on ${e.day}: ${e.subject}`), ...(classes.length ? [`- Classes: ${classes.join(", ")}`] : [])].join("\n") || "(nothing else)";
+  return [...goals.lines, ...todos.map((t) => `- To do on ${t.day}: ${named(t)}`), ...again.map((t) => isSpan(t) ? `- To do from ${t.from} to ${t.until}: ${named(t)}` : `- To do every week (${daysText(t.days)}): ${named(t)}`), ...exams.map((e) => `- Exam on ${e.day}: ${e.subject}`), ...(classes.length ? [`- Classes: ${classes.join(", ")}`] : [])].join("\n") || "(nothing else)";
 }
 
 // The other plans they have, so one doesn't teach what another already does, and a question about it has an answer.

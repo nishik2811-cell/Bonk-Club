@@ -56,7 +56,7 @@ export async function makeExamPlan(_: GoalState, f: FormData): Promise<GoalState
 
 // "warn" is for something that was saved, but not its reminder.
 export type TodoState = { error?: string; saved?: number; days?: number; warn?: string } | undefined;
-const whenOf = (f: FormData): c.When => ({ until: text(f, "until"), at: text(f, "at"), remind: text(f, "remind") });
+const whenOf = (f: FormData): c.When => ({ until: text(f, "until"), at: text(f, "at"), ends: text(f, "ends"), remind: text(f, "remind") });
 const armed = (id: string) => arm(query, id).then(() => undefined, (e) => { console.error("[remind]", e); return "Saved, but the reminder couldn't be set. Try saving it again."; });
 const rearm = (id: string) => after(() => armed(id)); // after a tick or a delete there's nothing to wait for
 

@@ -10,8 +10,8 @@ export type Feel = 1 | 2 | 3; // easy, okay, hard
 export type ExamInput = { subject: string; day: string; at: string | null; feel: Feel; parts: string; color: Color };
 export type Exam = ExamInput & { id: string; planned: boolean };
 // days: the weekdays it comes back on, 0 for once. One on several days in a row is every day "until" the last, so each has its own tick.
-export type Todo = { id: string; title: string; day: string | null; done: boolean; color: Color; days: number; from: string | null; until: string | null; at: string | null; remind: number | null; night: boolean }; // night: after midnight, before their day is over
-export type When = { until?: string; at?: string; remind?: string };
+export type Todo = { id: string; title: string; day: string | null; done: boolean; color: Color; days: number; from: string | null; until: string | null; at: string | null; ends: string | null; remind: number | null; night: boolean }; // night: after midnight, before their day is over
+export type When = { until?: string; at?: string; ends?: string; remind?: string };
 export type Entry = { day: string; kind: "exam" | "todo" | "homework" | "aim" | "plan"; id: string; title: string; note: string; color?: Color; link?: string | null; done?: boolean; repeats?: boolean };
 export const MOST_EXAMS = 30, MOST_TODOS = 100;
 
@@ -42,8 +42,8 @@ export async function removeExam(q: Query, me: string, today: string, id: string
 }
 
 // Every time a repeating one comes up from $2 to $3.
-const MORE = "color, days, day::text as from, until::text, to_char(at, 'HH24:MI') as at, remind, coalesce(extract(hour from at) < (select day_ends from users where id = $1), false) as night", ONCE = `select id::text, title, day::text, done_on is not null as done, ${MORE} from todos where user_id = $1 and days = 0`;
-const TIMES = `select t.id::text, t.title, d::date::text as day, exists (select 1 from todo_ticks k where k.todo_id = t.id and k.day = d::date) as done, t.color, t.days, t.day::text as from, t.until::text, to_char(t.at, 'HH24:MI') as at, t.remind, coalesce(extract(hour from t.at) < (select day_ends from users where id = $1), false) as night
+const MORE = "color, days, day::text as from, until::text, to_char(at, 'HH24:MI') as at, to_char(ends, 'HH24:MI') as ends, remind, coalesce(extract(hour from at) < (select day_ends from users where id = $1), false) as night", ONCE = `select id::text, title, day::text, done_on is not null as done, ${MORE} from todos where user_id = $1 and days = 0`;
+const TIMES = `select t.id::text, t.title, d::date::text as day, exists (select 1 from todo_ticks k where k.todo_id = t.id and k.day = d::date) as done, t.color, t.days, t.day::text as from, t.until::text, to_char(t.at, 'HH24:MI') as at, to_char(t.ends, 'HH24:MI') as ends, t.remind, coalesce(extract(hour from t.at) < (select day_ends from users where id = $1), false) as night
   from todos t cross join generate_series(greatest(t.day, $2::date)::timestamp, least(t.until, $3::date)::timestamp, '1 day') d where t.user_id = $1 and not exists (select 1 from todo_ticks k where k.todo_id = t.id and k.day = d::date and k.skipped) and t.days & (1 << (extract(isodow from d)::int - 1)) > 0`;
 export const repeatsOf = (q: Query, me: string, from: string, to: string) => q<Todo>(`${TIMES} order by d, t.id`, [me, from, to]);
 // What's still to do and what was ticked off today. With a day, also everything on that day, done or not.
@@ -65,25 +65,29 @@ export const firstDay = async (q: Query, me: string) => (await q<{ day: string |
 export const pastTopics = (q: Query, me: string, from: string, to: string) => q<{ plan: string; line: string; goal: string; n: number; topic: string; on: string }>(
   "select p.id::text as plan, p.goal_id::text as line, p.goal, d.n, d.topic, d.done_on::text as on from plan_days d join plans p on p.id = d.plan_id where p.user_id = $1 and p.state = 'active' and d.done_on between $2::date and $3::date order by d.plan_id, d.n", [me, from, to]);
 
+const lasts = (at: string, ends: string) => (Date.parse(`2000-01-01T${ends}Z`) - Date.parse(`2000-01-01T${at}Z`)) / 60e3 + (ends < at ? 1440 : 0); // minutes
 // The parts of a to-do that are up to them: its last day if it has several, a time, and a reminder. "weekly" ones keep their days.
 function cleanWhen(day: string, w: When, today: string, weekly: boolean) {
-  const until = !weekly && w.until && w.until !== day ? w.until : null, at = w.at || null, remind = w.remind ? Number(w.remind) : null;
+  const until = !weekly && w.until && w.until !== day ? w.until : null, at = w.at || null, ends = w.ends || null, remind = w.remind ? Number(w.remind) : null;
   if (day && !near(day, today)) return "Check the date.";
   if (until && !day) return "Pick the first day too.";
   if (until && !near(until, today)) return "Check the last day.";
   if (until && until < day) return "The last day is before the first one.";
-  if (at && !isTime(at)) return "Check the time.";
+  if ((at && !isTime(at)) || (ends && !isTime(ends))) return "Check the time.";
+  if (ends && !at) return "Pick a start time too.";
+  if (ends === at && at) return "It ends at the time it starts. Pick a later end.";
+  if (ends && ends < at! && lasts(at!, ends) > 720) return "The end is before the start. Check AM and PM."; // 22:00 to 01:00 is fine
   if (at && !day && !weekly) return "Pick a day for that time.";
   if (remind !== null && !REMINDERS.some(([m]) => m === remind)) return "Pick when to be reminded.";
   if (remind !== null && !at) return "Pick a time, so the reminder knows when to come.";
-  return { until, at, remind };
+  return { until, at, ends, remind };
 }
 export async function addTodo(q: Query, me: string, title: string, day: string, today: string, days = 0, when: When = {}) {
   const words = plain(title, 120);
   if (!words) return "Type what needs doing.";
   const w = cleanWhen(day, when, today, days > 0);
   if (typeof w === "string") return w;
-  const made = await q("insert into todos (user_id, title, day, days, until, at, remind) select $1, $2, $3::date, $5, $6::date, $7::time, $8 where (select count(*) from todos where user_id = $1 and done_on is null and (until is null or until >= current_date)) < $4 returning id", [me, words, day || (days ? today : null), MOST_TODOS, w.until ? EVERY_DAY : days, w.until, w.at, w.remind]);
+  const made = await q("insert into todos (user_id, title, day, days, until, at, remind, ends) select $1, $2, $3::date, $5, $6::date, $7::time, $8, $9::time where (select count(*) from todos where user_id = $1 and done_on is null and (until is null or until >= current_date)) < $4 returning id", [me, words, day || (days ? today : null), MOST_TODOS, w.until ? EVERY_DAY : days, w.until, w.at, w.remind, w.ends]);
   return made.length ? undefined : `That's ${MOST_TODOS} things to do. Finish or remove some first.`;
 }
 // A repeating one is ticked for the day it's on, so it's back next time.
@@ -99,11 +103,11 @@ export async function saveTodo(q: Query, me: string, today: string, id: string, 
   if (!words) return "Type what needs doing.";
   const weekly = was.days > 0 && !isSpan(was), w = cleanWhen(day, when, today, weekly);
   if (typeof w === "string") return w;
-  if (weekly) await q("update todos set title = $3, at = $4::time, remind = $5 where id = $2 and user_id = $1", [me, id, words, w.at, w.remind]);
+  if (weekly) await q("update todos set title = $3, at = $4::time, remind = $5, ends = $6::time where id = $2 and user_id = $1", [me, id, words, w.at, w.remind, w.ends]);
   else { // going between one day and several keeps the tick of the day it's on
     await q("insert into todo_ticks (todo_id, day) select id, coalesce(day, done_on) from todos where id = $2 and user_id = $1 and days = 0 and done_on is not null and $3::date is not null on conflict do nothing", [me, id, w.until]);
-    await q(`update todos t set title = $3, day = $4::date, until = $5::date, days = case when $5::date is null then 0 else ${EVERY_DAY} end, at = $6::time, remind = $7,
-      done_on = case when $5::date is not null then null when days > 0 then (select k.day from todo_ticks k where k.todo_id = t.id and k.day = $4::date and not k.skipped) else done_on end where id = $2 and user_id = $1`, [me, id, words, day || null, w.until, w.at, w.remind]);
+    await q(`update todos t set title = $3, day = $4::date, until = $5::date, days = case when $5::date is null then 0 else ${EVERY_DAY} end, at = $6::time, remind = $7, ends = $8::time,
+      done_on = case when $5::date is not null then null when days > 0 then (select k.day from todo_ticks k where k.todo_id = t.id and k.day = $4::date and not k.skipped) else done_on end where id = $2 and user_id = $1`, [me, id, words, day || null, w.until, w.at, w.remind, w.ends]);
     await q("delete from todo_ticks k using todos t where t.id = k.todo_id and t.id = $2 and t.user_id = $1 and t.days = 0", [me, id]);
     if (was.from !== day || was.until !== w.until) await q("delete from todo_ticks k using todos t where t.id = k.todo_id and t.id = $2 and t.user_id = $1 and k.skipped", [me, id]); // new dates start whole
   }
@@ -129,7 +133,7 @@ export async function entriesOf(q: Query, me: string, zone: Local, today: string
     ...homework.flatMap((h) => {
       if (h.due === null) return [];
       const due = dueShown(h.due, zone), day = dayFor(zone, new Date(due)), night = typeof zone !== "string" && isLate(zone, new Date(due));
-      return [{ day, kind: "homework" as const, id: h.id, title: h.title, note: `${h.course} · ${timeOf({ day, at: time(due), night })}`, link: h.link }];
+      return [{ day, kind: "homework" as const, id: h.id, title: h.title, note: `${h.course} · ${timeOf({ day, at: time(due), ends: null, night })}`, link: h.link }];
     }),
     ...byTime([...again, ...todos]).map((t) => ({ day: t.day!, kind: "todo" as const, id: t.id, title: t.title, note: t.days || t.at ? ["To do", timeOf(t), daysOf(t)].filter(Boolean).join(" · ") : "", color: t.color, done: t.done, repeats: t.days > 0 })),
     ...aims.filter((a) => !a.done).map((a) => ({ day: a.ends_on, kind: "aim" as const, id: a.id, title: a.title, note: "Long-term goal", link: "/goals" })),

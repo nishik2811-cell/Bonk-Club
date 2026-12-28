@@ -22,7 +22,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   todo: { what: "Everything still to do, day by day, with your plans in it.", answers: [
     ["What's the difference between a goal, a to-do and a plan?", "A goal is something you keep up, like the gym 3 days a week. A to-do is one thing to do once. A plan is for something big: the AI splits it into days for you."],
     ["How do I add something?", "Type it in the line under the day you want, then press *Add*. For something with no date, use the line under *Short-term*."],
-    ["Can it be on several days, or remind me?", "Yes. Press *Edit* beside it, or *Time, more days* when you add it. Pick its *Last day*, a *Time* and a *Reminder*.", "For reminders on your phone or computer, turn on notifications under *You*."],
+    ["Can it be on several days, or remind me?", "Yes. Press *Edit* beside it, or *Time, more days* when you add it. Pick its *Last day*, a *Start time* and *End time*, and a *Reminder*.", "For reminders on your phone or computer, turn on notifications under *You*."],
     ["Do I have to tick every topic in a plan?", "No. Press the circle beside the plan's name and the whole day is done."],
   ] },
   goals: { what: "What you want to keep up, and bigger things to reach by a date.", answers: [

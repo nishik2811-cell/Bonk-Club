@@ -43,4 +43,4 @@ export function minutesText(m: number) {
   return h ? (r ? `${h}h\u00a0${min}` : `${h}h`) : min;
 }
 // Its time, with the real date when that's past midnight.
-export const timeOf = (t: { day: string | null; at: string | null; night: boolean }) => (t.at && t.night && t.day ? `${t.at} on ${shortDay(addDays(t.day, 1))}` : t.at);
+export const timeOf = (t: { day: string | null; at: string | null; ends: string | null; night: boolean }) => t.at && `${t.at}${t.ends ? `–${t.ends}` : ""}${t.night && t.day ? ` on ${shortDay(addDays(t.day, 1))}` : ""}`;

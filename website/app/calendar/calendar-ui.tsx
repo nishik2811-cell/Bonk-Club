@@ -74,10 +74,11 @@ export function ExamPlanForm({ exams, start }: { exams: Exam[]; start?: { level?
 // When it is, all of it up to them. A weekly one keeps its days, so it only has a time.
 function WhenBoxes({ todo, weekly, from }: { todo?: Todo; weekly?: boolean; from?: boolean }) {
   return <>
-    {!weekly && <div className={from ? "pair" : undefined}>{from && <label><span>Date</span><input name="day" type="date" defaultValue={todo?.from ?? ""} /></label>}<label><span>Last day (optional)</span><input name="until" type="date" defaultValue={todo && isSpan(todo) ? todo.until! : ""} /></label></div>}
-    <div className="pair"><label><span>Time (optional)</span><input name="at" type="time" defaultValue={todo?.at ?? ""} /></label>
-      <label><span>Reminder (optional)</span><select name="remind" defaultValue={todo?.remind ?? ""}><option value="">None</option>{REMINDERS.map(([m, name]) => <option key={m} value={m}>{name}</option>)}</select></label></div>
-    <small>Reminders show in your bell, and on devices with notifications <Link href="/profile#notifications">turned on</Link>.</small>
+    {!weekly && <div className={from ? "pair" : undefined}>{from && <label><span>Date</span><input name="day" type="date" defaultValue={todo?.from ?? ""} /></label>}<label><span>Last day</span><input name="until" type="date" defaultValue={todo && isSpan(todo) ? todo.until! : ""} /></label></div>}
+    <div className="pair"><label><span>Start time</span><input name="at" type="time" defaultValue={todo?.at ?? ""} /></label>
+      <label><span>End time</span><input name="ends" type="time" defaultValue={todo?.ends ?? ""} /></label>
+      <label><span>Reminder</span><select name="remind" defaultValue={todo?.remind ?? ""}><option value="">None</option>{REMINDERS.map(([m, name]) => <option key={m} value={m}>{name}</option>)}</select></label></div>
+    <small>Leave empty whatever you don&apos;t need. Reminders show in your bell, and on devices with notifications <Link href="/profile#notifications">turned on</Link>.</small>
   </>;
 }
 function TodoEdit({ todo, onDone }: { todo: Todo; onDone: () => void }) {
