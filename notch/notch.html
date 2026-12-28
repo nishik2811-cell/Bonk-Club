@@ -211,7 +211,7 @@ function tick() {
 }
 setInterval(tick, 250);
 
-// ---- open after a short hover, so passing over it does nothing
+// ---- open once the mouse stops on it. Just passing over does nothing, or it would open on top of a browser's tabs, right below it
 let open = false, hoverTimer, autoHover = true, mouseIn = false;
 let pinned = false; // they want the wide one, so it only folds up while it's being carried
 try { pinned = localStorage.getItem("pin") === "1"; } catch {}
@@ -233,15 +233,15 @@ box.addEventListener("pointermove", (e) => {
   if (!mouseIn) window.notch?.look();
   mouseIn = true;
   if (open) return clearTimeout(hoverTimer);
-  if (waiting || press) return;
-  waiting = true;
-  hoverTimer = setTimeout(() => { waiting = false; if (!press && !slide) setOpen(true); }, 250);
+  if (press || (waiting && moved < 4)) return; // a hand is never perfectly still
+  clearTimeout(hoverTimer); waiting = true;
+  hoverTimer = setTimeout(() => { waiting = false; if (!press && !slide) setOpen(true); }, 350);
 });
 box.addEventListener("mouseleave", () => {
   mouseIn = false;
   if (!autoHover || slide) return;
   clearTimeout(hoverTimer); waiting = false;
-  hoverTimer = setTimeout(() => { if (!hitting) setOpen(false); }, 450);
+  hoverTimer = setTimeout(() => { if (!hitting) setOpen(false); }, 250);
 });
 
 $("pause").onclick = () => {

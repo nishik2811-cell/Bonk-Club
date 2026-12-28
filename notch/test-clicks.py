@@ -29,7 +29,7 @@ def drag(a, b, hold=.5):
 quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 app = subprocess.Popen([HERE + "/node_modules/electron/dist/electron", HERE, "--ozone-platform=x11", "--password-store=basic", "--season=spring", "--remote-debugging-port=" + PORT], **quiet)
 other = subprocess.Popen([sys.executable, "-c", """import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk
-w = Gtk.Window(title='behind'); b = Gtk.Button(label='x'); w.add(b); w.maximize(); b.connect('clicked', lambda *_: w.set_title(w.get_title() + '+')); w.show_all(); Gtk.main()"""], env={**os.environ, "GDK_BACKEND": "wayland"}, **quiet)
+w = Gtk.Window(title='behind'); w.set_decorated(False); b = Gtk.Button(label='x'); w.add(b); w.maximize(); b.connect('clicked', lambda *_: w.set_title(w.get_title() + '+')); w.show_all(); Gtk.main()"""], env={**os.environ, "GDK_BACKEND": "wayland"}, **quiet)
 def page(code):
     url = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json"))[0]["webSocketDebuggerUrl"]
     ask = "const w = new WebSocket(process.argv[1]); w.onopen = () => w.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: process.argv[2], returnByValue: true } })); w.onmessage = (m) => { console.log(JSON.stringify(JSON.parse(m.data).result.result.value)); process.exit(); }"
@@ -50,6 +50,10 @@ def check(label):
         if not shell(opened): dead.append(name)
     close(); was = behind(); click(300, 700)
     if behind() == was: dead.append("the window behind")
+    if box[1] <= 0 and not page("open"):  # a browser's tabs are right below it
+        for x in (box[0] + 40, (box[0] + box[2]) / 2, box[2] - 40):
+            was = behind(); click(int(x), int(box[3]) + 6)
+            if behind() == was: dead.append(f"right below it, at {int(x)}")
     bad += len(dead); print(label + ":", "these don't click: " + ", ".join(dead) if dead else "everything clicks", flush=True)
 def hover(x, y, label):
     global bad
@@ -57,6 +61,11 @@ def hover(x, y, label):
     for i in range(12): nudge(3 if i % 2 else 5, 0); time.sleep(.05)
     time.sleep(.9); opened = page("open"); move(900, 600); time.sleep(1.2); shut = page("!open")
     bad += not (opened and shut); print(label + ":", "opens and closes" if opened and shut else f"opened {opened}, closed {shut}", flush=True)
+def passing(x):  # going too high on the way to a tab, and back down to it
+    global bad
+    move(x, 300); move(x, 12); [(nudge(6, 0), time.sleep(.05)) for _ in range(8)]; move(x, 44); time.sleep(.6)
+    was = behind(); shut = page("!open"); click(x, 44); ok = shut and behind() != was; bad += not ok
+    print("passing over it on the way to a tab:", "the tab clicks" if ok else f"folded {shut}, clicked {behind() != was}", flush=True)
 def buttons(x, y, label):  # the notch's own buttons, in its opened part, and nothing behind them
     global bad
     move(x, y)
@@ -84,7 +93,7 @@ def pin(x, y):
 try:
     time.sleep(5)
     close(); buttons(760, 8, "at the start"); check("at the start")
-    drag((760, 8), (300, 8)); check("pulled left"); hover(300, 8, "hover"); buttons(300, 8, "pulled left")
+    drag((760, 8), (300, 8)); check("pulled left"); passing(300); hover(300, 8, "hover"); buttons(300, 8, "pulled left")
     drag((300, 8), (1400, 8), 0); check("pulled right and let go at once")
     drag((1400, 8), (500, 8), 2); check("held long after it settled")
     drag((500, 8), (1915, 540)); check("to the right side"); hover(1905, 540, "hover"); buttons(1905, 540, "on the right side")
