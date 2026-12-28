@@ -283,6 +283,12 @@ alter table plan_days add column if not exists done_on date; -- the day they tic
 alter table plans add column if not exists calendar jsonb; -- what they asked to have on their calendar: "all", or a list of topics. Empty until they've been asked
 alter table plans add column if not exists room jsonb; -- how full their days are, looked up once a day: see Room in plan.ts
 alter table plans add column if not exists stretch boolean; -- the planner chose the time, so a free day can take more than "minutes"
+alter table goals add column if not exists made_at timestamptz; -- one started after midnight, before their day ended, can skip that day: see skipLateStart
+alter table goals alter column made_at set default now();
+alter table todos add column if not exists at time;
+alter table todos add column if not exists remind int; -- minutes before that time. Empty for no reminder
+alter table todos add column if not exists remind_at timestamptz; -- the next reminder that's waiting: see lib/remind.ts
+alter table todos add column if not exists reminded_at timestamptz; -- and the last one that went out
 create table if not exists todo_ticks ( -- the days a repeating one was done, or was taken off
   todo_id bigint not null references todos on delete cascade,
   day date not null,

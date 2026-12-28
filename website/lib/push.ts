@@ -44,9 +44,9 @@ const send: Send = (d, news) => sendNotification({ endpoint: d.endpoint, keys: {
   { TTL: KEEP, timeout: 8000, vapidDetails: { subject: siteUrl().startsWith("https:") ? siteUrl() : "https://bonk-club.vercel.app", ...pushKey() } });
 
 // Never in the middle of a round. It's on the site when they come back.
-export async function tell(q: Query, userId: string, news: News, by = send) {
+export async function tell(q: Query, userId: string, news: News, by = send, always = false) { // always: they asked for it at this very minute
   const devices = await q<Device>("select p.endpoint, p.p256dh, p.auth from pushes p join logins l on l.token_hash = p.login where l.user_id = $1 and l.expires_at > now()", [userId]);
-  if (!devices.length || (await timerNow(q, userId)).timer?.state === "studying") return 0;
+  if (!devices.length || (!always && (await timerNow(q, userId)).timer?.state === "studying")) return 0;
   const went = await Promise.all(devices.map((d) => by(d, news).then(() => 1, async (e) => {
     if ([403, 404, 410].includes(e?.statusCode)) await q("delete from pushes where endpoint = $1", [d.endpoint]); // turned off on the device, or made with an old key
     else console.error("[push]", e?.statusCode ?? "", e?.message);

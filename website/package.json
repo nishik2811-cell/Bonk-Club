@@ -15,6 +15,7 @@
     "@neon/env": "^2.1.32",
     "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "4.0.8",
+    "@vercel/queue": "0.12.1",
     "next": "16.5.3",
     "nodemailer": "11.1.0",
     "pdfjs-dist": "^6.5.438",

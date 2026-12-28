@@ -9,6 +9,7 @@ import * as friends from "@/lib/friends";
 import * as pictures from "@/lib/picture";
 import * as profile from "@/lib/profile";
 import { tell } from "@/lib/push";
+import { arm } from "@/lib/remind";
 import { isQuiet, recap } from "@/lib/recap";
 import { cleanSees } from "@/lib/sees";
 import { stir } from "@/lib/quiet";
@@ -62,6 +63,7 @@ export async function saveDayEnds(_: ShareState, f: FormData): Promise<ShareStat
   if (!Number.isInteger(day_ends) || day_ends < 0 || day_ends > LATEST_END) return { error: "Pick a time from midnight to noon." };
   if (dayFor({ ...p, day_ends }) < dayFor(p)) return { error: `Right now that would put you back in yesterday. Change it after ${hourText(day_ends)}.` };
   await query("update users set day_ends = $2 where id = $1", [p.id, day_ends]);
+  after(() => arm(query, p.id).catch((e) => console.error("[remind]", e))); // a to-do at 1am is on another date now
   fresh();
   return { saved: Date.now() };
 }

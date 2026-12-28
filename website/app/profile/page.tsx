@@ -48,7 +48,7 @@ export default async function Profile() {
         <Look />
         <DayEndsForm hour={person.day_ends} />
         <SeesForm sees={sees} />
-        <Push publicKey={pushKey().publicKey} />
+        <div id="notifications"><Push publicKey={pushKey().publicKey} /></div>
         {linked && <form action={disconnectClassroom} className="linked"><span>Google Classroom is connected.</span><button className="small">Disconnect</button></form>}
         {notch && <form action={disconnectNotch} className="linked"><span>Desk Cat is connected.</span><button className="small">Disconnect</button></form>}
         {!notch && <p className="linked"><span>Want your timer and a cat on your computer&apos;s screen?</span><Link href="/notch">Meet Desk Cat</Link></p>}

@@ -1,7 +1,7 @@
 // Goals and check-ins. The rule behind most of this: nothing you do today can make today easier.
 // New goals start today; changing which days or how long starts tomorrow. Removing one can wait until tomorrow or happen now.
 import type { Query } from "./db.ts";
-import { addDays, weekday } from "./days.ts";
+import { isDate, weekday } from "./days.ts";
 import { may, type Sees } from "./sees.ts";
 
 export type GoalInput = { title: string; days: number; targetMinutes: number | null; sees?: Sees };
@@ -63,6 +63,13 @@ export async function changeGoal(q: Query, userId: string, today: string, id: st
   return true;
 }
 
+// After midnight it's still the evening before here. Something started then has a few hours of that day at most, so if
+// nothing came of them it starts on the new day, and the old one isn't a miss.
+export const skipLateStart = (q: Query, me: string) => q(
+  `with late as (update goals g set starts_on = g.starts_on + 1 from users u where u.id = g.user_id and g.user_id = $1 and g.line is null
+     and (coalesce(g.made_at, (select p.created_at from plans p where p.goal_id = g.id)) at time zone u.time_zone)::date = g.starts_on + 1 and g.starts_on < (now() at time zone u.time_zone - make_interval(hours => u.day_ends))::date
+     and not exists (select 1 from checkins c where c.goal_id = g.id) and not exists (select 1 from sessions s where s.goal_id = g.id and s.day = g.starts_on) returning g.id, g.starts_on)
+   update plans p set starts_on = l.starts_on, ends_on = p.ends_on + case when p.exams then 0 else 1 end from late l where p.goal_id = l.id and p.starts_on = l.starts_on - 1`, [me]);
 // Now ends it yesterday: past days, and time already studied today, stay as they were.
 export async function removeGoal(q: Query, userId: string, today: string, id: string, atOnce = false) {
   const now = await current(q, userId, today, id);
@@ -94,8 +101,8 @@ export async function dayItems(q: Query, userId: string, day: string, viewer = u
 const LAST = `select s.id, coalesce(s.added_minutes, ceil(least(s.planned_minutes * 60, greatest(1, extract(epoch from coalesce(s.ended_at, s.paused_at, now()) - s.started_at) - s.paused_seconds)) / 60))::int as minutes from sessions s where s.goal_id = g.id and s.day = $2::date
   and (s.added_minutes is not null or s.ended_at is not null or s.started_at < now() - interval '6 hours' or exists (select 1 from sessions n where n.user_id = s.user_id and n.started_at > s.started_at)) order by s.id desc limit 1`;
 
-// Only today and yesterday can still be filled in, and only for a goal that was set for that day.
-const open = (today: string, day: string) => day === today || day === addDays(today, -1);
+// Today and any day before it can be filled in, but only for a goal that was set for that day.
+const open = (today: string, day: string) => isDate(day) && day <= today;
 const mine = `from goals g where g.user_id = $1 and g.id = $3 and ${LIVE} and g.days & $4::int > 0`;
 
 export async function tick(q: Query, userId: string, today: string, day: string, id: string, done: boolean) {

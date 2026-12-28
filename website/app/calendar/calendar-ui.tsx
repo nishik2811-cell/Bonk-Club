@@ -2,11 +2,12 @@
 import { DayPicks } from "../day-picks";
 import { LectureBox, LecturesNote, useLectures } from "../planner/lectures";
 import { startTransition, useActionState, useEffect, useOptimistic, useState } from "react";
-import { addTodo, makeExamPlan, moveTodo, paintTodo, removeExam, removeTodo, saveExam, tickTodo } from "../calendar-actions";
+import Link from "../link";
+import { addTodo, makeExamPlan, paintTodo, removeExam, removeTodo, saveExam, saveTodo, tickTodo } from "../calendar-actions";
 import { Mark } from "../day-list";
 import { shortDay } from "../planner/parts";
 import type { Exam, Todo } from "@/lib/calendar";
-import { daysText, EVERY_DAY, weekday, WEEKDAYS } from "@/lib/days";
+import { daysOf, daysText, EVERY_DAY, isSpan, REMINDERS, weekday, WEEKDAYS } from "@/lib/days";
 import { COLORS } from "@/lib/named";
 
 const FEELS = [[3, "Hard"], [2, "Okay"], [1, "Easy"]] as const;
@@ -70,35 +71,65 @@ export function ExamPlanForm({ exams, start }: { exams: Exam[]; start?: { level?
   );
 }
 
-function TodoRow({ todo, today }: { todo: Todo; today: string }) {
-  const [done, show] = useOptimistic(todo.done), [color, paint] = useOptimistic(todo.color), [problem, setProblem] = useState(false), [asking, ask] = useState(false);
-  const late = !done && !todo.days && todo.day !== null && todo.day < today;
+// When it is, all of it up to them. A weekly one keeps its days, so it only has a time.
+function WhenBoxes({ todo, weekly, from }: { todo?: Todo; weekly?: boolean; from?: boolean }) {
+  return <>
+    {!weekly && <div className={from ? "pair" : undefined}>{from && <label><span>Date</span><input name="day" type="date" defaultValue={todo?.from ?? ""} /></label>}<label><span>Last day (optional)</span><input name="until" type="date" defaultValue={todo && isSpan(todo) ? todo.until! : ""} /></label></div>}
+    <div className="pair"><label><span>Time (optional)</span><input name="at" type="time" defaultValue={todo?.at ?? ""} /></label>
+      <label><span>Reminder (optional)</span><select name="remind" defaultValue={todo?.remind ?? ""}><option value="">None</option>{REMINDERS.map(([m, name]) => <option key={m} value={m}>{name}</option>)}</select></label></div>
+    <small>Reminders show in your bell, and on devices with notifications <Link href="/profile#notifications">turned on</Link>.</small>
+  </>;
+}
+function TodoEdit({ todo, onDone }: { todo: Todo; onDone: () => void }) {
+  const [state, act, busy] = useActionState(saveTodo, undefined);
+  useEffect(() => { if (state?.saved && !state.warn) onDone(); }, [state?.saved]);
+  return (
+    <form className="goal-form todo-edit" onSubmit={submit(act)}>
+      <input type="hidden" name="id" value={todo.id} />
+      <label><span>Name</span><input name="title" required maxLength={120} defaultValue={todo.title} autoComplete="off" autoFocus /></label>
+      <WhenBoxes todo={todo} weekly={todo.days > 0 && !isSpan(todo)} from />
+      {(state?.error || state?.warn) && <p className="problem" role="alert">{state.error ?? state.warn}</p>}
+      <div className="bot-ways"><button disabled={busy}>{busy ? "Saving…" : "Save"}</button><button type="button" className="plain" onClick={onDone}>{state?.saved ? "Close" : "Cancel"}</button></div>
+    </form>
+  );
+}
+
+// "day" is the one it's listed under, so its date is only said when that isn't clear already.
+function TodoRow({ todo, today, day }: { todo: Todo; today: string; day?: string }) {
+  const [done, show] = useOptimistic(todo.done), [color, paint] = useOptimistic(todo.color), [problem, setProblem] = useState(false), [open, set] = useState<"edit" | "delete">();
+  const late = !done && !todo.days && todo.day !== null && todo.day < today && todo.day !== day;
   const save = (what: () => Promise<void>) => startTransition(async () => { setProblem(!(await what().then(() => true, () => false))); });
+  const when = [late ? `Was for ${shortDay(todo.day!)}` : todo.days ? daysOf(todo) : todo.day && todo.day !== (day ?? today) && shortDay(todo.day), todo.at, todo.remind !== null && `Reminder ${REMINDERS.find(([m]) => m === todo.remind)?.[1].toLowerCase()}`].filter(Boolean).join(" · ");
   return (
     <li className={done ? "done" : undefined}>
-      <div className="tick-row"><button type="button" className="row" role="checkbox" aria-checked={done} data-cursor={done ? "UNDO" : "TICK IT OFF"} onClick={() => startTransition(async () => { show(!done); setProblem(!(await tickTodo(todo.id, !done, todo.day).then(() => true, () => false))); })}><Mark done={done} /><span>{todo.title}</span></button>
-        <span className="todo-more">{!done && <button type="button" className="plain" aria-label={`Colour of ${todo.title}: ${color}. Press for the next one`} data-cursor="NEXT COLOUR" onClick={() => startTransition(async () => { const next = COLORS[(COLORS.indexOf(color) + 1) % COLORS.length]; paint(next); setProblem(!(await paintTodo(todo.id, next).then(() => true, () => false))); })}><i className={`tint c-${color}`} /></button>}{todo.days > 0 && <small>{daysText(todo.days)}</small>}{!done && !todo.days && <label className={late ? "warn" : undefined}><span className="sr">Date for {todo.title}</span><input type="date" defaultValue={todo.day ?? ""} onBlur={(e) => { const day = e.target.value; if (day !== (todo.day ?? "")) save(() => moveTodo(todo.id, day)); }} /></label>}
-          <button type="button" className="plain" aria-label={`Delete ${todo.title}`} aria-expanded={todo.days ? asking : undefined} onClick={() => (todo.days ? ask(!asking) : save(() => removeTodo(todo.id)))}>Delete</button></span></div>
-      {asking && <div className="sure"><p>It comes back every week. Delete which ones?</p>
-        <button type="button" className="small" autoFocus onClick={() => save(() => removeTodo(todo.id, todo.day))}>Only {shortDay(todo.day!)}</button><button type="button" className="small" onClick={() => save(() => removeTodo(todo.id, todo.day, true))}>This and later ones</button><button type="button" className="small danger" onClick={() => save(() => removeTodo(todo.id))}>All of them</button><button type="button" className="plain" onClick={() => ask(false)}>Keep it</button></div>}
-      {late && <small className="warn">Was for {shortDay(todo.day!)}</small>}
+      <div className="tick-row"><button type="button" className="row" role="checkbox" aria-checked={done} data-cursor={done ? "UNDO" : "TICK IT OFF"} onClick={() => startTransition(async () => { show(!done); setProblem(!(await tickTodo(todo.id, !done, todo.day).then(() => true, () => false))); })}><Mark done={done} /><span>{todo.title}{when && <small className={late ? "warn" : undefined}>{when}</small>}</span></button>
+        <span className="todo-more">{!done && <button type="button" className="plain" aria-label={`Colour of ${todo.title}: ${color}. Press for the next one`} data-cursor="NEXT COLOUR" onClick={() => startTransition(async () => { const next = COLORS[(COLORS.indexOf(color) + 1) % COLORS.length]; paint(next); setProblem(!(await paintTodo(todo.id, next).then(() => true, () => false))); })}><i className={`tint c-${color}`} /></button>}
+          <button type="button" className="plain" aria-label={`Edit ${todo.title}`} aria-expanded={open === "edit"} onClick={() => set(open === "edit" ? undefined : "edit")}>Edit</button>
+          <button type="button" className="plain" aria-label={`Delete ${todo.title}`} aria-expanded={todo.days ? open === "delete" : undefined} onClick={() => (todo.days ? set(open === "delete" ? undefined : "delete") : save(() => removeTodo(todo.id)))}>Delete</button></span></div>
+      {open === "edit" && <TodoEdit todo={todo} onDone={() => set(undefined)} />}
+      {open === "delete" && <div className="sure"><p>{isSpan(todo) ? "It's on more than one day. Delete which ones?" : "It comes back every week. Delete which ones?"}</p>
+        <button type="button" className="small" autoFocus onClick={() => save(() => removeTodo(todo.id, todo.day))}>Only {shortDay(todo.day!)}</button><button type="button" className="small" onClick={() => save(() => removeTodo(todo.id, todo.day, true))}>This and later ones</button><button type="button" className="small danger" onClick={() => save(() => removeTodo(todo.id))}>All of them</button><button type="button" className="plain" onClick={() => set(undefined)}>Keep it</button></div>}
       {problem && <p className="problem" role="alert">That didn&apos;t save. Check your connection and try again.</p>}
     </li>
   );
 }
+export const TodoList = ({ todos, today, day }: { todos: Todo[]; today: string; day?: string }) => todos.length > 0 && <ul className="day">{todos.map((t) => <TodoRow key={`${t.id} ${t.day}`} todo={t} today={today} day={day} />)}</ul>;
 // "day" is the one new things go on, or "" for no date. "quick" is one line, with the buttons once something's typed.
 export function Todos({ todos, today, day, quick }: { todos: Todo[]; today: string; day?: string; quick?: string }) {
-  const [state, act, busy] = useActionState(addTodo, undefined), [repeat, set] = useState(false), on = weekday(day || today);
-  useEffect(() => { if (state?.saved) set(false); }, [state?.saved]);
+  const [state, act, busy] = useActionState(addTodo, undefined), [repeat, set] = useState(false), [more, setMore] = useState(false), on = weekday(day || today);
+  useEffect(() => { if (state?.saved) { set(false); setMore(false); } }, [state?.saved]);
   return <>
-    {todos.length > 0 && <ul className="day">{todos.map((t) => <TodoRow key={`${t.id} ${t.day}`} todo={t} today={today} />)}</ul>}
+    <TodoList todos={todos} today={today} day={day} />
     <form className={quick ? "todo-add quick" : "todo-add"} key={state?.saved} onSubmit={submit(act)}>
       <label><span className="sr">Something to do</span><input name="title" required maxLength={120} placeholder={quick ?? "Submit the lab file"} autoComplete="off" autoFocus={Boolean(state?.saved)} /></label>
       {day !== undefined ? <input type="hidden" name="day" value={day} /> : <label><span className="sr">Date (optional)</span><input name="day" type="date" /></label>}
       <button type="button" className="plain" aria-expanded={repeat} onClick={() => set(!repeat)}>{repeat ? "Just once" : "Repeat"}</button>
+      {day !== "" && <button type="button" className="plain" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "No time" : "Time, more days"}</button>}
       <button className="small" disabled={busy}>Add</button>
       {repeat && <fieldset className="every"><legend>Every week on</legend><input type="hidden" name="repeats" value="1" /><div className="choices days">{WEEKDAYS.map((d, i) => <label key={d}><input type="checkbox" name="repeat" value={i} defaultChecked={i === on} aria-label={d} /><span aria-hidden="true">{d.slice(0, 3)}</span></label>)}</div></fieldset>}
+      {more && <div className="goal-form todo-edit"><WhenBoxes weekly={repeat} /></div>}
       {state?.error && <p className="problem" role="alert">{state.error}</p>}
+      {state?.warn && <p className="problem" role="alert">Saved, but the reminder couldn&apos;t be set. Press Edit and save it again.</p>}
       {Boolean(state?.days) && !repeat && <p className="added" role="status">Added to your calendar: {state!.days === 127 ? "every day" : `every week on ${daysText(state!.days!)}`}.</p>}
     </form>
   </>;

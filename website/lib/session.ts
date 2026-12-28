@@ -8,6 +8,7 @@ import { wakeBots } from "./bots.ts";
 import { dayFor } from "./days.ts";
 import { query } from "./db.ts";
 import { DID, waiting } from "./friends.ts";
+import { skipLateStart } from "./goals.ts";
 import { settle } from "./plan.ts";
 import { tell } from "./push.ts";
 import { stir } from "./quiet.ts";
@@ -15,6 +16,7 @@ import { siteUrl } from "./site.ts";
 
 export const cookieOptions = () => ({ httpOnly: true, sameSite: "lax" as const, secure: siteUrl().startsWith("https:"), path: "/" });
 let woke = 0;
+const looked = new Set<string>(); // who was here on which day, so it's only looked up once
 async function bots() {
   if (Date.now() - woke < 60e3) return;
   woke = Date.now();
@@ -29,6 +31,7 @@ export const me = cache(async () => {
   if (p) after(() => bots().catch((e) => console.error("bots:", e))); // once the page is sent, so nobody waits for a bot
   const today = p && dayFor(p);
   if (p && p.seen !== today) await query("update users set seen_on = $2 where id = $1", [p.id, today]).catch((e) => console.error("seen:", e));
+  if (p && !looked.has(`${p.id} ${today}`)) { if (looked.size > 1000) looked.clear(); await skipLateStart(query, p.id).then(() => looked.add(`${p.id} ${today}`)).catch((e) => console.error("late start:", e)); }
   if (p) await settle(query, p.id, today!).catch((e) => console.error("plan:", e)); // a plan must never keep anyone out
   return p;
 });

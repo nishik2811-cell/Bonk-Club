@@ -2,7 +2,7 @@
 // checked here, and links can only be ones the search returned. Following the plan needs none of this: see plan.ts.
 import type { Query } from "./db.ts";
 import { examsOf, type Exam } from "./calendar.ts";
-import { addDays, daysText, minutesText, shortDay, weekday, WEEKDAYS } from "./days.ts";
+import { addDays, daysText, isSpan, minutesText, shortDay, weekday, WEEKDAYS } from "./days.ts";
 import { askOrder, brief, lectureDay, lecturesAsk, lectureText, missed, orderOf, roughHours, whereIs, type Lecture } from "./lectures.ts";
 import { activePlan, activePlans, arrange, asIf, examDays, EXAM_WEEKS, lopsided, MOST_TRIMS, reached, roomOf, saveDays, settle, sizes, spanText, spread, MOST_PLANS, newPlan, pace, place, plain, plansLeft, topicsOf, linksIn, unlinked, ways, type Plan, type PlanInput, type Source, type Topic } from "./plan.ts";
 
@@ -199,11 +199,11 @@ export async function around(q: Query, me: string, today: string, but: string | 
   const [goals, todos, again, exams, [table]] = await Promise.all([
     aimed(q, me, today, but),
     q<{ title: string; day: string }>("select title, day::text from todos where user_id = $1 and days = 0 and done_on is null and day between $2::date and $2::date + 21 order by day, id limit 20", [me, today]),
-    q<{ title: string; days: number }>("select title, days from todos where user_id = $1 and days > 0 and (until is null or until >= $2::date) order by id limit 20", [me, today]),
+    q<{ title: string; days: number; from: string; until: string | null }>("select title, days, day::text as from, until::text from todos where user_id = $1 and days > 0 and (until is null or until >= $2::date) order by id limit 20", [me, today]),
     examsAhead(q, me, today),
     q<{ classes: { day: number; from: number; to: number; kind: string }[] }>("select classes from timetables where user_id = $1", [me])]);
   const classes = WEEKDAYS.flatMap((d, i) => { const m = (table?.classes ?? []).filter((c) => c.day === i && c.kind !== "break").reduce((n, c) => n + c.to - c.from, 0); return m ? [`${d} ${minutesText(m)}`] : []; });
-  return [...goals.lines, ...todos.map((t) => `- To do on ${t.day}: ${t.title}`), ...again.map((t) => `- To do every week (${daysText(t.days)}): ${t.title}`), ...exams.map((e) => `- Exam on ${e.day}: ${e.subject}`), ...(classes.length ? [`- Classes: ${classes.join(", ")}`] : [])].join("\n") || "(nothing else)";
+  return [...goals.lines, ...todos.map((t) => `- To do on ${t.day}: ${t.title}`), ...again.map((t) => isSpan(t) ? `- To do from ${t.from} to ${t.until}: ${t.title}` : `- To do every week (${daysText(t.days)}): ${t.title}`), ...exams.map((e) => `- Exam on ${e.day}: ${e.subject}`), ...(classes.length ? [`- Classes: ${classes.join(", ")}`] : [])].join("\n") || "(nothing else)";
 }
 
 // The other plans they have, so one doesn't teach what another already does, and a question about it has an answer.

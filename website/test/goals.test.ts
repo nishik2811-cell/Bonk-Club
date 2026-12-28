@@ -99,14 +99,16 @@ test("removing now takes it off today, and leaves past days and studied time alo
   assert.deepEqual([(await titles(u, THU)).includes("Gym"), await titles(u, FRI), await titles(u, "2026-12-28")], [true, [], []]);
 });
 
-test("ticking works for today and yesterday, and can be undone", async () => {
+test("ticking works for today and any day before it, and can be undone", async () => {
   const u = await person();
   await g.addGoal(q, u, "2026-12-20", gym);
   const { id } = await only(u, FRI);
   assert.equal(await g.tick(q, u, FRI, FRI, id, true), true);
   assert.equal(await g.tick(q, u, FRI, FRI, id, true), true, "twice is fine");
   assert.equal(await g.tick(q, u, FRI, "2026-12-24", id, true), true);
-  assert.equal(await g.tick(q, u, FRI, "2026-12-23", id, true), false, "older days are locked");
+  assert.equal(await g.tick(q, u, FRI, "2026-12-21", id, true), true, "older days too");
+  assert.equal(await g.tick(q, u, FRI, "2026-12-19", id, true), false, "not before the goal was set");
+  assert.equal(await g.tick(q, u, FRI, "yesterday", id, true), false);
   assert.equal(await g.tick(q, u, FRI, SAT, id, true), false, "no ticking ahead");
   assert.equal((await g.dayItems(q, u, FRI))[0].done, true);
   await g.tick(q, u, FRI, FRI, id, false);

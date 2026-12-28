@@ -10,7 +10,7 @@ import { ClassesToday } from "../timetable/today";
 import { ExamList, Todos } from "../calendar/calendar-ui";
 import { examsOf, inDays, todosOf } from "@/lib/calendar";
 import { minutes, timetableOf } from "@/lib/timetable";
-import { addDays, dayFor, hourText, weekday } from "@/lib/days";
+import { addDays, dayFor, weekday } from "@/lib/days";
 import { query } from "@/lib/db";
 import { dayItems, myGoals } from "@/lib/goals";
 import { friendsNow, lately } from "@/lib/friends";
@@ -56,8 +56,8 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
         {earlier.length > 0 && (
           <details className="earlier" open={Boolean(mine?.rescue)}>
             <summary>Yesterday: {doneBefore} of {earlier.length} done</summary>
-            {mine && mine.rescue > 1 ? <p className="rescue">Did you do these but forget to tick them? Fill in yesterday before {hourText(person.day_ends)} to keep your {mine.rescue}-day streak.</p>
-              : <p className="quiet">Forgot to tick something? You can still fill in yesterday until {hourText(person.day_ends)}.</p>}
+            {mine && mine.rescue > 1 ? <p className="rescue">Did you do these but forget to tick them? Tick them here to keep your {mine.rescue}-day streak.</p>
+              : <p className="quiet">Forgot to tick something? You can fill it in any time. <Link href="/todo#older">Older days</Link></p>}
             <DayList items={earlier} day={before} />
           </details>
         )}

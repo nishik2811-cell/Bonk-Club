@@ -7,7 +7,7 @@ import { dayFor, type Local } from "./days.ts";
 import { DID, type Hit } from "./friends.ts";
 import { BADGES } from "./profile.ts";
 
-type Row = { kind: "ask" | "group" | "friend" | "hit" | "badge" | "work" | "due" | "missed" | "exam" | "plan"; id: string; at: number; name: string; note: string | null; day: string | null; link: string | null; fresh: boolean };
+type Row = { kind: "ask" | "group" | "friend" | "hit" | "badge" | "work" | "due" | "missed" | "exam" | "plan" | "todo"; id: string; at: number; name: string; note: string | null; day: string | null; link: string | null; fresh: boolean };
 export type News = { key: string; at: number; title: string; note?: string; url: string; fresh: boolean; answer: boolean };
 const DAYS = 14, MOST = 60;
 // $1 is the person, $2 their time zone, $3 their day. An assignment is in here once, with the last thing that happened to it: given, due within a day, or missed.
@@ -18,6 +18,7 @@ const ALL = `with me as (select news_seen, news_read from users where id = $1), 
   union all select 'hit', p.id::text, p.created_at, u.name, p.kind, p.why, null from pokes p join users u on u.id = p.from_id where p.to_id = $1
   union all select 'badge', b.badge, b.earned_at, b.badge, null, null, null from badges b where b.user_id = $1
   union all select 'plan', p.id::text, p.created_at, p.goal, null, null, null from plans p where p.user_id = $1 and p.state = 'draft'
+  union all select 'todo', t.id::text || '/' || extract(epoch from t.reminded_at)::bigint, t.reminded_at, t.title, null, (t.reminded_at + make_interval(mins => t.remind))::text, null from todos t where t.user_id = $1 and t.reminded_at is not null
   union all select 'exam', e.id::text, (e.day - 3)::timestamp at time zone $2, e.subject, null, e.day::text, null from exams e where e.user_id = $1 and e.day >= $3::date
   union all select case when h.due_at < now() then 'missed' when h.due_at < now() + interval '1 day' then 'due' else 'work' end, h.course_id || '/' || h.id, case when h.due_at < now() then h.due_at when h.due_at < now() + interval '1 day' then h.due_at - interval '1 day' else h.posted_at end, h.title, h.course, h.due_at::text, h.link from homework h where h.user_id = $1 and not h.hidden
 ), recent as (select e.*, e.at > me.news_seen and not e.kind || '-' || e.id = any(me.news_read) as fresh from every e, me where e.at <= now() and (e.at > now() - interval '${DAYS} days' or e.kind in ('ask', 'group')))`;
@@ -37,6 +38,7 @@ function say(r: Row, zone: string, today: string): { title: string; note?: strin
     case "badge": return { title: `New badge: ${BADGES[r.name]?.name ?? r.name}`, url: "/profile" };
     case "plan": return { title: `Your plan is ready: ${r.name}`, note: "Read it through and start it", url: "/planner" };
     case "exam": return { title: `${r.name} exam`, note: inDays(r.day!, today), url: "/calendar" };
+    case "todo": return { title: `Reminder: ${r.name}`, note: r.day ? new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(Date.parse(r.day)) : undefined, url: "/todo" };
     case "work": return work("New assignment");
     case "due": return work("Due soon");
     case "missed": return work("Missed");

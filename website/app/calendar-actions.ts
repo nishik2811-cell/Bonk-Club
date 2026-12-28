@@ -10,6 +10,7 @@ import { query } from "@/lib/db";
 import { cleanLectures, MOST_LECTURES, type Lecture } from "@/lib/lectures";
 import { cleanPlan, examDays, EXAM_WEEKS } from "@/lib/plan";
 import * as ai from "@/lib/planner";
+import { arm } from "@/lib/remind";
 import { me } from "@/lib/session";
 
 async function who() { const p = await me(); if (!p) redirect("/sign-in"); return { id: p.id, today: dayFor(p) }; }
@@ -53,15 +54,28 @@ export async function makeExamPlan(_: GoalState, f: FormData): Promise<GoalState
   redirect(`/planner?plan=${made.id}`);
 }
 
-export async function addTodo(_: (GoalState & { days?: number }) | undefined, f: FormData): Promise<(GoalState & { days?: number }) | undefined> {
+// "warn" is for something that was saved, but not its reminder.
+export type TodoState = { error?: string; saved?: number; days?: number; warn?: string } | undefined;
+const whenOf = (f: FormData): c.When => ({ until: text(f, "until"), at: text(f, "at"), remind: text(f, "remind") });
+const armed = (id: string) => arm(query, id).then(() => undefined, (e) => { console.error("[remind]", e); return "Saved, but the reminder couldn't be set. Try saving it again."; });
+const rearm = (id: string) => after(() => armed(id)); // after a tick or a delete there's nothing to wait for
+
+export async function addTodo(_: TodoState, f: FormData): Promise<TodoState> {
   const p = await who(), days = f.getAll("repeat").map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).reduce((mask, n) => mask | (1 << n), 0);
   if (f.has("repeats") && !days) return { error: "Pick the days it comes back on." };
-  const error = await c.addTodo(query, p.id, text(f, "title"), text(f, "day"), p.today, days);
+  const error = await c.addTodo(query, p.id, text(f, "title"), text(f, "day"), p.today, days, whenOf(f));
   if (error) return { error };
+  const warn = await armed(p.id);
   fresh();
-  return { saved: Date.now(), days };
+  return { saved: Date.now(), days, warn };
 }
-export async function tickTodo(id: string, done: boolean, day: string | null) { const p = await who(); await c.tickTodo(query, p.id, p.today, idOf(id), done === true, typeof day === "string" && c.isDate(day) ? day : null); fresh(); }
-export async function moveTodo(id: string, day: string) { const p = await who(); if (day === "" || c.isDate(day)) await c.moveTodo(query, p.id, idOf(id), day || null); fresh(); }
+export async function saveTodo(_: TodoState, f: FormData): Promise<TodoState> {
+  const p = await who(), error = await c.saveTodo(query, p.id, p.today, idOf(text(f, "id")), text(f, "title"), text(f, "day"), whenOf(f));
+  if (error) return { error };
+  const warn = await armed(p.id);
+  fresh();
+  return { saved: Date.now(), warn };
+}
+export async function tickTodo(id: string, done: boolean, day: string | null) { const p = await who(); await c.tickTodo(query, p.id, p.today, idOf(id), done === true, typeof day === "string" && c.isDate(day) ? day : null); rearm(p.id); fresh(); }
 export async function paintTodo(id: string, color: string) { const p = await who(); await c.paintTodo(query, p.id, idOf(id), cleanColor(color, "grey")); fresh(); }
-export async function removeTodo(id: string, day: string | null = null, later = false) { const p = await who(); if (day === null || c.isDate(day)) await c.removeTodo(query, p.id, idOf(id), day, later === true); fresh(); }
+export async function removeTodo(id: string, day: string | null = null, later = false) { const p = await who(); if (day === null || c.isDate(day)) await c.removeTodo(query, p.id, idOf(id), day, later === true); rearm(p.id); fresh(); }

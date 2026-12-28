@@ -17,11 +17,12 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
     ["How do streaks work?", "Finish everything you set for the day and your streak goes up by one. Miss a day and it starts again. Days with nothing set don't count either way."],
     ["Where are my assignments?", "Connect Google Classroom on Today. They're under *Assignments*, sorted into *Upcoming*, *Left to do* and *Missed*. Click one to open it in Classroom.", "Handing one in at Classroom takes it off. If your teacher only posted a file, press *Done* yourself."],
     ["What does the bell do?", "It opens *Notifications*: friend requests, hits, new and missed assignments, exams that are close, and new badges. The number is how many are new. Opening one reads it, and *Read all* clears the number."],
-    ["I forgot to tick something yesterday", "Open *Yesterday* on the Today page and tick it there. You have until today ends, which is 4am unless you changed it."],
+    ["I forgot to tick something on another day", "Open *Yesterday* on the Today page, or *Older days* at the bottom of To do, and tick it there. You can change any day, any time."],
   ] },
   todo: { what: "Everything still to do, day by day, with your plans in it.", answers: [
     ["What's the difference between a goal, a to-do and a plan?", "A goal is something you keep up, like the gym 3 days a week. A to-do is one thing to do once. A plan is for something big: the AI splits it into days for you."],
     ["How do I add something?", "Type it in the line under the day you want, then press *Add*. For something with no date, use the line under *Short-term*."],
+    ["Can it be on several days, or remind me?", "Yes. Press *Edit* beside it, or *Time, more days* when you add it. Pick its *Last day*, a *Time* and a *Reminder*.", "For reminders on your phone or computer, turn on notifications under *You*."],
     ["Do I have to tick every topic in a plan?", "No. Press the circle beside the plan's name and the whole day is done."],
   ] },
   goals: { what: "What you want to keep up, and bigger things to reach by a date.", answers: [

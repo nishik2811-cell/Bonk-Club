@@ -20,7 +20,7 @@ async function start() {
 const text = (f: FormData, key: string) => { const v = f.get(key); return typeof v === "string" ? v : ""; };
 const idOf = (s: string) => (/^\d{1,18}$/.test(s) ? s : "0");
 const fresh = () => revalidatePath("/", "layout");
-const TOO_LATE = "That day is closed now. Reload the page to see today.";
+const NOT_THERE = "That goal isn't on that day. Reload the page and try again.";
 
 export async function saveGoal(_: GoalState, f: FormData): Promise<GoalState> {
   const { person, today } = await start();
@@ -52,13 +52,13 @@ export async function tick(id: string, day: string, done: boolean): Promise<stri
   const { person, today } = await start();
   const ok = await goals.tick(query, person.id, today, String(day), idOf(String(id)), done === true);
   fresh();
-  return ok ? undefined : TOO_LATE;
+  return ok ? undefined : NOT_THERE;
 }
 export async function addMinutes(_: GoalState, f: FormData): Promise<GoalState> {
   const { person, today } = await start();
   const minutes = Number(text(f, "minutes"));
   if (!Number.isInteger(minutes) || minutes < 1) return { error: "Type how many minutes." };
-  if (!(await goals.addMinutes(query, person.id, today, text(f, "day"), idOf(text(f, "id")), minutes))) return { error: "That's more than fits in one day, or the day is closed now." };
+  if (!(await goals.addMinutes(query, person.id, today, text(f, "day"), idOf(text(f, "id")), minutes))) return { error: "That's more than fits in one day, or that goal isn't on that day." };
   await stir(person.id);
   fresh();
   return { saved: Date.now() };

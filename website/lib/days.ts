@@ -17,6 +17,7 @@ export function addDays(day: string, n: number) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+export const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const weekday = (day: string) => (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7; // Monday is 0
 export const shortDay = (day: string) => new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day + "T12:00:00Z"));
@@ -27,6 +28,11 @@ export function daysText(mask: number) {
   if (mask === 96) return "Weekends";
   return WEEKDAYS.filter((_, i) => mask & (1 << i)).map((d) => d.slice(0, 3)).join(", ");
 }
+// To-dos on several days in a row are kept as every day "until" the last one.
+type Days = { days: number; from: string | null; until: string | null };
+export const isSpan = (t: Pick<Days, "days" | "until">) => t.days === EVERY_DAY && t.until !== null;
+export const daysOf = (t: Days) => (isSpan(t) ? `${shortDay(t.from!)} to ${shortDay(t.until!)}` : t.days ? daysText(t.days) : "");
+export const REMINDERS: [number, string][] = [[0, "At that time"], [10, "10 min before"], [30, "30 min before"], [60, "1 hour before"], [1440, "The day before"]];
 export function minutesText(m: number) {
   const h = Math.floor(m / 60), r = m % 60;
   const min = `${r}\u00a0min`; // all of it stays on one line
