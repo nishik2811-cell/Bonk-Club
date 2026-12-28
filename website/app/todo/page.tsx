@@ -64,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
           <section aria-label="Later"><h2 className="big">Later</h2><Todos todos={todos.filter((t) => t.day && t.day > last)} today={today} /></section></More>
           {over.length > 0 && <section className="older" id="older" aria-label="Older days"><h2 className="big">Older days</h2><p className="quiet">Forgot to tick something? You can change any day, any time.</p>
             <Old days={over} me={person.id} today={today} />
-            {count < OLDEST && first! < over.at(-1)! && <MoreOld next={count + FURTHER} />}
+            <MoreOld count={over.length} next={count < OLDEST && first! < over.at(-1)! ? count + FURTHER : undefined} less={over.length > OLD} />
           </section>}
         </div>
         <aside className="todo-side">

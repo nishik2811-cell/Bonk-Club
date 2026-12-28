@@ -287,6 +287,7 @@ alter table goals add column if not exists made_at timestamptz; -- one started a
 alter table goals alter column made_at set default now();
 alter table todos add column if not exists at time;
 alter table todos add column if not exists ends time; -- earlier than "at" when it goes on past midnight
+alter table todos add column if not exists off_calendar boolean not null default false; -- they want it on their list only
 alter table todos add column if not exists remind int; -- minutes before that time. Empty for no reminder
 alter table todos add column if not exists remind_at timestamptz; -- the next reminder that's waiting: see lib/remind.ts
 alter table todos add column if not exists reminded_at timestamptz; -- and the last one that went out

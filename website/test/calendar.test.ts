@@ -95,7 +95,7 @@ test("exams and to-dos are checked, and belong to one person", async () => {
   assert.equal(await c.saveExam(q, other, T, e.id, { ...e, subject: "x" }), false); await c.removeExam(q, other, T, e.id); assert.equal((await c.examsOf(q, u, T)).length, 1);
   assert.equal(await c.addTodo(q, u, "Lab file", D(1), T), undefined); assert.match((await c.addTodo(q, u, " ", "", T))!, /Type/); assert.match((await c.addTodo(q, u, "x", "2026-13-01", T))!, /date/);
   const [t] = await c.todosOf(q, u, T); await c.tickTodo(q, other, T, t.id, true); await c.removeTodo(q, other, t.id); await c.saveTodo(q, other, T, t.id, "x", "", {}); await c.paintTodo(q, other, t.id, "pink");
-  assert.deepEqual(await c.todosOf(q, u, T), [{ id: t.id, title: "Lab file", day: D(1), done: false, color: "grey", days: 0, from: D(1), until: null, at: null, ends: null, remind: null, night: false }]); assert.deepEqual(await c.todosOf(q, other, T), []);
+  assert.deepEqual(await c.todosOf(q, u, T), [{ id: t.id, title: "Lab file", day: D(1), done: false, color: "grey", days: 0, from: D(1), until: null, at: null, ends: null, remind: null, night: false, hidden: false }]); assert.deepEqual(await c.todosOf(q, other, T), []);
   await c.tickTodo(q, u, T, t.id, true); assert.equal((await c.todosOf(q, u, T))[0].done, true); assert.deepEqual(await c.todosOf(q, u, D(1)), [], "gone the day after");
 });
 test("a month is whole weeks around it", () => {
@@ -161,4 +161,20 @@ test("a to-do can have a start and an end, and the planner keeps that time free"
   assert.equal(await c.saveTodo(q, u, T, all[0].id, "Interviews", D(1), { at: "11:00" }), undefined); assert.equal((await p.roomOf(q, u, T)).dates[D(1)], 30 + 180, "without an end it's half an hour");
   await add("Laundry", "09:00", "10:00", 1 << 1); assert.equal((await p.roomOf(q, u, T)).week[1], 60);
   assert.equal((await c.repeatsOf(q, u, T, D(7)))[0].ends, "10:00");
+});
+test("a repeating to-do can be stopped, changed or started from any day, and what's before it stays", async () => {
+  const u = await person(), other = await person(), MON = 1, WED = 4; // T is a Monday
+  const all = async () => (await c.entriesOf(q, u, "UTC", T, T, D(21))).map((e) => [Math.round((Date.parse(e.day) - Date.parse(T)) / 864e5), e.done]);
+  await c.addTodo(q, u, "Interview", D(0), T, MON, { at: "11:00", ends: "12:15" }); const [t] = await c.todosOf(q, u, T);
+  await c.tickTodo(q, u, T, t.id, true, D(0)); await c.tickTodo(q, u, D(7), t.id, true, D(7));
+  assert.match((await c.saveTodo(q, other, T, t.id, "x", D(7), { repeat: 0, on: D(7) }))!, /list/); assert.equal((await all()).length, 4);
+  assert.equal(await c.saveTodo(q, u, D(7), t.id, "Interview", "", { repeat: WED, on: D(7), at: "11:00", ends: "12:15" }), undefined);
+  assert.deepEqual(await all(), [[0, true], [9, false], [16, false]], "other weekdays from there on, and the day before it keeps its tick");
+  const [later] = await c.todosOf(q, u, D(9)); assert.notEqual(later.id, t.id); await c.tickTodo(q, u, D(9), later.id, true, D(9));
+  assert.equal(await c.saveTodo(q, u, D(9), later.id, "Interview", D(9), { repeat: 0, on: D(9), at: "11:00" }), undefined);
+  assert.deepEqual(await all(), [[0, true], [9, true]], "off: only that day is left, still ticked");
+  const [once] = (await c.todosOf(q, u, D(9))).filter((x) => x.day === D(9)); assert.deepEqual([once.days, once.done, timeOf(once)], [0, true, "11:00"]);
+  assert.equal(await c.saveTodo(q, u, D(9), once.id, "Interview", "", { repeat: WED, on: D(9) }), undefined); assert.deepEqual(await all(), [[0, true], [9, true], [16, false]], "and on again");
+  const [again] = await c.todosOf(q, u, D(9)); assert.equal(await c.saveTodo(q, u, D(9), again.id, "Interview", "", { repeat: WED, on: D(16), hidden: true }), undefined);
+  assert.deepEqual(await all(), [[0, true]], "off the calendar"); assert.equal((await c.todosOf(q, u, D(9)))[0].hidden, true, "but still on the list");
 });

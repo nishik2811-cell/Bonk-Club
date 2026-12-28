@@ -21,7 +21,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const month = monthOf(day), first = month.days[0], last = month.days.at(-1)!, soon = addDays(today, 30);
   const [entries, ahead, exams, open] = await Promise.all([entriesOf(query, person.id, person, today, first, last), entriesOf(query, person.id, person, today, today, soon), examsOf(query, person.id, first < today ? first : today), todosOf(query, person.id, today, day)]);
   const next = exams.find((e) => e.day >= today), here = entries.filter((e) => e.day === day), coming = ahead.filter((e) => e.kind !== "plan" && !e.done).filter((e, i, all) => !e.repeats || all.findIndex((x) => x.kind === "todo" && x.id === e.id) === i), rest = here.filter((e) => e.kind !== "exam" && e.kind !== "todo");
-  const todos = open.filter((t) => t.day === day);
+  const todos = open.filter((t) => t.day === day && !t.hidden);
   return (
     <>
       <Hero on="calendar"><p className="tag">{next ? `${inDays(next.day, today)}${next.at ? `, ${next.at}` : ""}` : say(today, { weekday: "long", day: "numeric", month: "long" })}</p><h1>{next ? `${next.subject} exam` : "Your calendar"}</h1></Hero>
