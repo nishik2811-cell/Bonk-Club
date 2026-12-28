@@ -54,6 +54,8 @@ export async function todosOf(q: Query, me: string, today: string, day?: string)
 // Whatever has a time goes by it, after what doesn't. 1am comes last: it's the night of that day.
 const order = (t: { at: string | null; night: boolean }) => t.at && Number(t.night) + t.at || "";
 export const byTime = <T extends { at: string | null; night: boolean }>(all: T[]) => [...all].sort((a, b) => order(a).localeCompare(order(b)));
+// What today's number counts: goals, and to-dos that are for today, late or ticked today. The streak only ever looks at goals.
+export const countToday = (goals: { done: boolean }[], todos: Pick<Todo, "day" | "done">[], today: string) => [...goals, ...todos.filter((t) => t.done || (t.day && t.day <= today))].map((x) => x.done);
 // What they had to do on days that are over. One done early is on the day it was done.
 export async function pastTodos(q: Query, me: string, from: string, to: string) {
   const [once, again] = await Promise.all([q<Todo & { on: string }>(`select x.*, least(x.day::date, x.ticked)::text as on from (${ONCE.replace(" from todos", ", done_on as ticked from todos")}) x where least(x.day::date, x.ticked) between $2::date and $3::date order by x.id::bigint`, [me, from, to]), repeatsOf(q, me, from, to)]);

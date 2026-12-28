@@ -178,3 +178,8 @@ test("a repeating to-do can be stopped, changed or started from any day, and wha
   const [again] = await c.todosOf(q, u, D(9)); assert.equal(await c.saveTodo(q, u, D(9), again.id, "Interview", "", { repeat: WED, on: D(16), hidden: true }), undefined);
   assert.deepEqual(await all(), [[0, true]], "off the calendar"); assert.equal((await c.todosOf(q, u, D(9)))[0].hidden, true, "but still on the list");
 });
+
+test("today's number counts goals and to-dos that are due or ticked, not later ones", () => {
+  const todo = (day: string | null, done = false) => ({ day, done });
+  assert.deepEqual(c.countToday([{ done: false }], [todo("2026-12-28", true), todo("2026-12-27"), todo("2026-12-29"), todo("2026-12-30", true), todo(null), todo(null, true)], "2026-12-28"), [false, true, false, true, true]);
+});

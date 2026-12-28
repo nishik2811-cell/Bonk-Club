@@ -20,12 +20,13 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 
 ### Focus and today
 
-<img src="docs/today.webp" width="840" alt="The Today page: a running timer with an hour focused today on the left, and today's goals with a 9-day streak on the right">
+<img src="docs/today.webp" width="840" alt="The Today page: a running timer on the left, and how many of today's goals and to-dos are done, with a 9-day streak, on the right">
 
 - **Focus on anything:** rounds with breaks, for studying, the gym or editing a video. Count the minutes towards a goal, or no goal at all.
 - **Your total for today** sits under the timer. Forgot to start it? Type in what you did and for how long.
 - **Focus together:** ask friends along, or join one who's already going. Everyone's round ends at the same moment.
-- **Goals:** daily ones with streaks, and long-term ones with steps or hours. Your new day starts at 4am, or whenever you choose.
+- **Goals:** daily ones with streaks, and long-term ones with steps or hours.
+- **Today at a glance:** how many of the day's goals and to-dos are done. Only goals count for your streak. Your new day starts at 4am, or whenever you choose.
 - **The bell** shows what's new: friend requests, hits, assignments, exams coming up and badges.
 
 ### An AI planner that reads your lectures
@@ -33,6 +34,8 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 <img src="docs/planner.webp" width="840" alt="A plan being discussed in a chat. It says one lecture was left out because it's already in another plan, with a link to that plan">
 
 - **Say what you want to do and by when.** It looks things up and splits the work over your days. Free days get more, and days with classes, to-dos or other plans get less.
+- **Start any day you like,** today, tomorrow or later.
+- **Following an online course?** Paste its link, and the plan goes through the course's own sections.
 - **Planning for exams?** Add each one's date, how hard you find it, and its own lectures.
 - **Add your lectures** as PDFs, Word files or PowerPoints, from your computer, Google Drive or Google Classroom. Long and hard ones get more time, and question papers come after the lectures they test.
 - **Click a topic to open its lecture,** if it came from Drive or Classroom.
@@ -44,7 +47,7 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 
 <table>
 <tr>
-<td width="50%"><img src="docs/todo.webp" alt="The To do page, with today, tomorrow and long-term goals"></td>
+<td width="50%"><img src="docs/todo.webp" alt="The To do page, with an interview from 11:00 to 13:00 today, and long-term goals beside it"></td>
 <td width="50%"><img src="docs/timetable.webp" alt="A week of classes with times, rooms and teachers, and a chat to change them"></td>
 </tr>
 <tr>
@@ -53,7 +56,10 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 </tr>
 </table>
 
-The calendar holds exams, deadlines and things that repeat.
+- **A to-do can have a start and an end time,** a reminder, and more than one day. The planner leaves room for it.
+- **Repeat it every week,** then change or stop it from any day. The days before keep their ticks.
+- **Forgot to tick something?** Older days stay open, so you can fill them in any time.
+- **The calendar** holds your exams, deadlines and to-dos. Keep a to-do off it if it's only for your list.
 
 ### Assignments from Google Classroom
 

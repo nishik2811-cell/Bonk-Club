@@ -9,7 +9,7 @@ import { Classroom } from "../classroom";
 import { DayTick, PlanToday } from "../planner/parts";
 import { ClassesToday } from "../timetable/today";
 import { ExamList, TodoList, Todos } from "../calendar/calendar-ui";
-import { examsOf, inDays, pastTodos, todosOf } from "@/lib/calendar";
+import { countToday, examsOf, inDays, pastTodos, todosOf } from "@/lib/calendar";
 import { minutes, timetableOf } from "@/lib/timetable";
 import { addDays, dayFor, weekday } from "@/lib/days";
 import { query } from "@/lib/db";
@@ -35,8 +35,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const topics = await Promise.all(plans.map((p) => topicsOf(query, p.id)));
   const now = minutes(new Intl.DateTimeFormat("en-GB", { timeZone: person.time_zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()));
   const fresh = badges.filter((b) => b.fresh).at(-1)?.badge;
-  // The numbers count goals and to-dos: today's, late ones and whatever was ticked today. The streak only ever looks at goals.
-  const all = [...items, ...todos.filter((t) => t.done || (t.day && t.day <= today))], done = all.filter((i) => i.done).length, was = [...earlier, ...late];
+  const all = countToday(items, todos, today), done = all.filter(Boolean).length, was = [...earlier, ...late];
   const streak = mine && mine.streak > 0 && <><b>{mine.streak}-day streak</b>{items.some((i) => !i.done) && " · finish today's goals to make it " + (mine.streak + 1)}</>;
   const heading = !all.length ? (goals.length ? "Nothing set for today." : `Welcome, ${person.name}.`) : done === all.length ? "All done today." : `${done} of ${all.length} done`;
   const top = <Hero on="today"><p className="tag">{longDay(today)}</p><h1>{heading}</h1>{streak && <p className="streak-line">{streak}</p>}</Hero>;
