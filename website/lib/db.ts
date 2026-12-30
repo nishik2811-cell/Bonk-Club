@@ -352,6 +352,11 @@ export async function localDb(dir?: string): Promise<Query> {
   return async (text, params) => (await db.query(text, params as any[])).rows as any;
 }
 
+// While one copy of the site sets the tables up, it and a page that's reading can block each other. The database then cancels one of the
+// two. What it cancelled never happened, so it's safe to do again. Each try has already waited a second by then.
+export async function unblocked<T>(run: () => Promise<T>): Promise<T> {
+  for (let tries = 1; ; tries++) try { return await run(); } catch (e: any) { if (e?.code !== "40P01" || tries === 3) throw e; }
+}
 // Sets the tables up once for each version of SCHEMA. Doing it on every start would lock them while other copies of the site are reading.
 async function setUp(pool: import("pg").Pool) {
   const version = createHash("sha256").update(SCHEMA).digest("hex");
@@ -378,9 +383,9 @@ async function hostedDb(url: string): Promise<Query> {
   pool.on("error", (e) => console.error("Lost an idle database connection:", e.message)); // the database sleeps when quiet; without this the site would crash
   attachDatabasePool(pool); // closes idle connections before Vercel pauses this copy of the site
   const from = performance.now();
-  await setUp(pool);
+  await unblocked(() => setUp(pool));
   console.log(`Database ready after ${Math.round(performance.now() - from)} ms`); // once for each new copy of the site
-  return async (text, params) => (await pool.query(text, params as any[])).rows as any;
+  return async (text, params) => (await unblocked(() => pool.query(text, params as any[]))).rows as any;
 }
 
 // Kept on globalThis so a code reload in development doesn't open the same files twice.
