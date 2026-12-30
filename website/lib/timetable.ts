@@ -72,7 +72,7 @@ export async function readPhoto(q: Query, me: string, photo: Uint8Array, batch: 
 export type Line = { mine: boolean; text: string };
 const TALK = `You change someone's weekly class timetable for them. Reply with one JSON object and nothing else:
 {"untimed": [], "say": "your short answer", "remove": [3], "change": [{"n": 5, "day": "Tuesday", "starts": "15:00", "ends": "15:50"}], "add": [{"day": "Monday", "starts": "09:00", "ends": "09:50", "name": "Physics", "kind": "lecture", "teacher": "", "room": "G1"}]}
-- Classes are numbered. "remove" has the numbers to take out. "change" has a number, and the day, start and end the class has after the change, all three even if only one is new. Add "name", "teacher", "room" or "kind" only if that's different. "add" has new classes, complete.
+- Classes are numbered. "remove" has the numbers to take out. "change" has a number, and the day, start and end the class has after the change, all three even if only one is new. Add "name", "teacher", "room" or "kind" if that's different. To rename a class, "name" is its whole new name. An entry without what's new changes nothing. "add" has new classes, complete.
 - Leave a list empty if there's nothing for it. To swap or move classes, use "change", never the old day or time. A class that moves stays as long as it was: one from 10:00 to 11:30 that moves to 15:00 ends at 16:30.
 - Times are 24-hour. An afternoon class at 2 is "14:00". "kind" is lecture, lab, tutorial, break or other, and a subject is a lecture unless they say otherwise. If they don't say how long a new class is, make it as long as their others, or an hour if there are none. Something on several days, like lunch every weekday, is one entry in "add" for each of those days.
 - "untimed" has the names of new classes they gave no start time for, like ["Physics"] for "I have physics on Monday". It's empty if they gave them all. Never make up a start time.
@@ -80,6 +80,8 @@ const TALK = `You change someone's weekly class timetable for them. Reply with o
 - If they only ask something about their timetable, answer it in "say" and change nothing.
 - Classes show on their Today page. They don't go on the calendar or the to-do list, and you can't put them there.
 - "say" is one or two plain sentences that name what you changed. Never say you changed something that isn't in the lists.`;
+// It can say it changed something and leave the change out. That's asked for again, and never passed on as done.
+const NOTHING = "nothing changed", CLAIMS = /^(?:done\b|(?:i(?:['’]ve| have)? )?(?:added|changed|moved|removed|renamed|swapped|updated)\b)/i;
 // Exported for its test. "classes" is nothing when they stay as they are.
 export function readChanges(answer: string, classes: Class[]): { say: string; classes?: Class[] } {
   const j = firstJson(answer), say = plain(typeof j?.say === "string" ? j.say : "", 600), list = (v: unknown): any[] => (Array.isArray(v) ? v : []), known = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= classes.length;
@@ -97,7 +99,9 @@ export function readChanges(answer: string, classes: Class[]): { say: string; cl
     return [made];
   });
   const all = cleanClasses([...next, ...written(list(j.add).map(timed))]);
-  return JSON.stringify(all) === JSON.stringify(classes) ? { say } : { say, classes: all };
+  const same = JSON.stringify(all) === JSON.stringify(classes);
+  if (list(j.change).some((c) => Object.keys(c).length < 2) || (same && (list(j.change).length || list(j.add).length || CLAIMS.test(say)))) throw new Error(NOTHING);
+  return same ? { say } : { say, classes: all };
 }
 export async function talk(q: Query, me: string, typed: string, classes: Class[], before: Line[]): Promise<{ say: string; classes?: Class[] } | string> {
   const text = typed.slice(0, 4000).split("\n").map((l) => plain(l, 1000)).filter(Boolean).join("\n"); // a whole week can be typed, a line for each day
@@ -111,6 +115,7 @@ export async function talk(q: Query, me: string, typed: string, classes: Class[]
     return await think([{ role: "system", content: TALK }, { role: "user", content: `Their timetable now:\n${now || "It's empty."}\n${said && `\nSaid before:\n${said}\n`}\nThey say: ${text}` }], 9000, (a) => readChanges(a, classes));
   } catch (e) {
     console.error("timetable chat:", e instanceof Error ? e.message : e);
+    if (e instanceof Error && e.message === NOTHING) return { say: "Nothing changed. If that's not right, tell me the day, the class and what it should be." };
     return "That didn't work this time. Say it again, maybe with the day and the subject.";
   }
 }

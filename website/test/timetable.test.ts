@@ -72,6 +72,8 @@ test("the chat changes only what was asked, keeps the rest, and can't name a cla
   assert.deepEqual((await tell({ say: "Moved.", change: [{ n: 1, day: "Wednesday", starts: "11:00", ends: "11:50" }] })).classes, [all[1], { ...all[0], day: 2, from: 660, to: 710 }], "what it's asked to write");
   assert.deepEqual((await tell({ say: "Done.", remove: [1], add: [{ ...one, name: "Physics" }] })).classes!.map((c) => c.name), ["Physics", "Lab"]);
   assert.equal((await tell({ say: "You have two." })).classes, undefined); assert.equal(typeof (await tell({ say: "Gone.", remove: [9] })), "string"); assert.equal(typeof (await tell({ say: "Moved.", change: [{ n: 1, day: "Someday" }] })), "string");
+  for (const j of [{ say: "I added Lab to the end.", change: [{ n: 1 }] }, { say: "Added Lab.", change: [{ n: 1, name: "Maths" }] }, { say: "I've renamed it." }]) { sent = []; const r = await tell(j); assert.match(r.say, /^Nothing changed/, "it never says it did what it didn't"); assert.equal(r.classes, undefined); assert.equal(sent.length, 2, "it's asked once more"); }
+  assert.equal((await tell({ say: "Done.", change: [{ n: 1, name: "Maths Lab" }] })).classes![0].name, "Maths Lab");
   assert.deepEqual(await t.timetableOf(q, u), []); await q("update timetables set talks = $2 where user_id = $1", [u, t.TALKS_A_MONTH]); assert.match(String(await tell({ say: "Hi." })), /limit/);
   reply = JSON.stringify({ classes: [one] }); assert.equal(typeof (await t.readPhoto(q, u, jpeg, "")), "object", "photos are counted on their own"); assert.match(String(await tell({ say: "Hi." })), /limit/);
 });
