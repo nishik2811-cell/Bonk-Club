@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Hero } from "../hero";
 import { shortDay } from "../planner/parts";
 import { AddList } from "./add-list";
+import { MonthTop } from "./month-top";
 import { ExamForm, ExamList, Todos } from "./calendar-ui";
 import { entriesOf, examsOf, inDays, isDate, monthOf, todosOf, type Entry } from "@/lib/calendar";
 import { addDays, dayFor, WEEKDAYS } from "@/lib/days";
@@ -30,7 +31,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     <>
       <Hero on="calendar"><p className="tag">{next ? `${inDays(next.day, today)}${next.at ? `, ${next.at}` : ""}` : say(today, { weekday: "long", day: "numeric", month: "long" })}</p><h1>{next ? `${next.subject} exam` : "Your calendar"}</h1></Hero>
       <section className="page">
-        <div className="month-top"><h2>{say(month.first, { month: "long", year: "numeric" })}</h2><nav aria-label="Months"><Link href={`/calendar?day=${month.before}`} scroll={false} prefetch={false} aria-label="The month before">←</Link><Link href="/calendar" scroll={false} prefetch={false}>Today</Link><Link href={`/calendar?day=${month.after}`} scroll={false} prefetch={false} aria-label="The month after">→</Link></nav></div>
+        <MonthTop month={month.first} today={today} />
         <div className="month">
           {WEEKDAYS.map((d) => <span key={d} className="tag soft" aria-hidden="true">{d.slice(0, 3)}</span>)}
           {month.days.map((d) => {

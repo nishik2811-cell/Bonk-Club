@@ -3,7 +3,7 @@ import { afterEach, before, beforeEach, test } from "node:test";
 import { around } from "../lib/planner.ts";
 import * as c from "../lib/calendar.ts";
 import { localDb, type Query } from "../lib/db.ts";
-import { addDays, shortDay, timeOf } from "../lib/days.ts";
+import { addDays, addMonths, shortDay, timeOf } from "../lib/days.ts";
 import * as p from "../lib/plan.ts";
 import * as ai from "../lib/planner.ts";
 
@@ -99,7 +99,8 @@ test("exams and to-dos are checked, and belong to one person", async () => {
   await c.tickTodo(q, u, T, t.id, true); assert.equal((await c.todosOf(q, u, T))[0].done, true); assert.deepEqual(await c.todosOf(q, u, D(1)), [], "gone the day after");
 });
 test("a month is whole weeks around it", () => {
-  const m = c.monthOf("2026-12-26"); assert.deepEqual([m.days[0], m.days.at(-1), m.days.length % 7, m.before, m.after], ["2026-11-30", "2027-01-03", 0, "2026-11-01", "2027-01-01"]);
+  const m = c.monthOf("2026-12-26"); assert.deepEqual([m.days[0], m.days.at(-1), m.days.length % 7], ["2026-11-30", "2027-01-03", 0]);
+  assert.deepEqual([addMonths("2027-01-31", 1), addMonths("2027-01-31", -1), addMonths("2026-12-30", 0), addMonths("2026-12-30", 14)], ["2027-02-01", "2026-12-01", "2026-12-01", "2028-02-01"], "the 31st too, though February has none");
   assert.deepEqual([c.monthOf("2027-02-10").days.length, c.inDays("2026-12-27", "2026-12-26"), c.inDays("2027-01-02", "2026-12-26")], [28, "Tomorrow", "In 7 days"]);
 });
 

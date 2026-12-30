@@ -178,8 +178,7 @@ export async function entriesOf(q: Query, me: string, zone: Local, today: string
 export function monthOf(day: string) {
   const first = day.slice(0, 8) + "01", start = addDays(first, -weekday(first)), days: string[] = [];
   for (let d = start; d.slice(0, 7) <= day.slice(0, 7) || days.length % 7; d = addDays(d, 1)) days.push(d);
-  const last = addDays(first, 31).slice(0, 8) + "01"; // the first of next month
-  return { first, days, before: addDays(first, -1).slice(0, 8) + "01", after: last };
+  return { first, days };
 }
 export function inDays(day: string, today: string) {
   const n = Math.round((Date.parse(day) - Date.parse(today)) / 864e5);
