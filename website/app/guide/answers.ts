@@ -46,7 +46,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   calendar: { what: "Exams, dates and things you do every week.", answers: [
     ["How do I add an exam?", "Press its day on the calendar.", "Open *Add an exam on this day* and fill it in.", "Press *Add the exam*. If you have an exam plan, it moves along with the date."],
     ["How do I add something that happens every week?", "Press a day and type it, like laundry.", "Press *Repeat* and pick the days.", "Press *Add*."],
-    ["Can I add a lot of dates at once?", "Yes. Open *Add a list with AI*, then paste a message or press *Use a screenshot*. Check the dates and press *Add all*."],
+    ["Can I add a lot of dates at once?", "Yes. Open *Add a list with AI*, then paste a message or press *Use a screenshot*. Check the dates and press *Add all*.", "Anything with no date goes on the day you have open. You can change that before you add it."],
     ["Why isn't my study plan here?", "So the calendar doesn't get crowded. If you want it here, open the plan and ask for it in the chat."],
   ] },
   timetable: { what: "Your classes for the week. Each day's classes show on Today too.", answers: [

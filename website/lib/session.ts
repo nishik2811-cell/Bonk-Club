@@ -11,6 +11,7 @@ import { DID, waiting } from "./friends.ts";
 import { skipLateStart } from "./goals.ts";
 import { settle } from "./plan.ts";
 import { tell } from "./push.ts";
+import { arm } from "./remind.ts";
 import { stir } from "./quiet.ts";
 import { siteUrl } from "./site.ts";
 
@@ -31,7 +32,7 @@ export const me = cache(async () => {
   if (p) after(() => bots().catch((e) => console.error("bots:", e))); // once the page is sent, so nobody waits for a bot
   const today = p && dayFor(p);
   if (p && p.seen !== today) await query("update users set seen_on = $2 where id = $1", [p.id, today]).catch((e) => console.error("seen:", e));
-  if (p && !looked.has(`${p.id} ${today}`)) { if (looked.size > 1000) looked.clear(); await skipLateStart(query, p.id).then(() => looked.add(`${p.id} ${today}`)).catch((e) => console.error("late start:", e)); }
+  if (p && !looked.has(`${p.id} ${today}`)) { if (looked.size > 1000) looked.clear(); after(() => arm(query, p.id).catch((e) => console.error("[remind]", e))); await skipLateStart(query, p.id).then(() => looked.add(`${p.id} ${today}`)).catch((e) => console.error("late start:", e)); }
   if (p) await settle(query, p.id, today!).catch((e) => console.error("plan:", e)); // a plan must never keep anyone out
   return p;
 });

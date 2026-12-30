@@ -40,6 +40,13 @@ test("if it can't be set, the next change tries again", async () => {
   const u = await person(), { sent, send } = box(); await c.addTodo(q, u, "Call", T, T, 0, { at: "18:00", remind: "0" });
   await assert.rejects(arm(q, u, NOW, async () => { throw new Error("no queue"); })); await arm(q, u, NOW, send); assert.equal(sent.length, 1);
 });
+test("the live site sends them the way every Vercel project is allowed to", async () => {
+  const u = await person(), was = { ...process.env }, real = globalThis.fetch, asked: Request[] = []; await c.addTodo(q, u, "Call", addDays(dayFor("Asia/Kolkata"), 1), dayFor("Asia/Kolkata"), 0, { at: "18:00", remind: "0" });
+  Object.assign(process.env, { VERCEL: "1", NODE_ENV: "production", VERCEL_DEPLOYMENT_ID: "dpl_test", VERCEL_REGION: "sin1", VERCEL_OIDC_TOKEN: `e30.${Buffer.from(JSON.stringify({ exp: 4e9 })).toString("base64url")}.x` });
+  globalThis.fetch = async (url, init) => { asked.push(new Request(url as string, { method: "POST", headers: init?.headers })); return new Response("{}", { status: 201, headers: { "Vqs-Message-Id": "1" } }); };
+  try { await arm(q, u); } finally { globalThis.fetch = real; for (const k of ["VERCEL", "NODE_ENV", "VERCEL_DEPLOYMENT_ID", "VERCEL_REGION", "VERCEL_OIDC_TOKEN"]) if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
+  assert.equal(asked.length, 1); assert.match(asked[0].url, /sin1.*reminders/); assert.equal(asked[0].headers.get("vqs-routing"), null, "\"follow\" is turned away");
+});
 test("one that went out is in the bell", async () => {
   const u = await person(), { sent, send } = box(), today = dayFor("Asia/Kolkata"); await c.addTodo(q, u, "Call", addDays(today, 1), today, 0, { at: "18:00", remind: "0" }); await arm(q, u, Date.now(), send);
   await q("update todos set remind_at = now() - interval '1 minute' where user_id = $1", [u]); const [{ ms }] = await q("select (extract(epoch from remind_at) * 1000)::float8 as ms from todos where user_id = $1", [u]);

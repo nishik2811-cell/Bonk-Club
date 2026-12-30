@@ -45,7 +45,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         {rest.length > 0 && <ul className="homework">{rest.map((e) => <Row key={e.kind + e.id} e={e} />)}</ul>}
         <Todos key={day} todos={todos} today={today} day={day} />
         <details className="add" key={`exam ${day}`}><summary>Add an exam on this day</summary><ExamForm day={day} /></details>
-        {canRead() && <AddList />}
+        {canRead() && <AddList day={day} />}
         <h2 className="tag soft">Coming up</h2>
         {coming.length ? <ul className="homework">{coming.slice(0, 12).map((e) => <Row key={e.kind + e.id} e={e} when={e.day === today || e.day === addDays(today, 1) ? inDays(e.day, today) : shortDay(e.day)} />)}</ul> : <p>Nothing in the next 30 days.</p>}
         <p className="quiet">Only what you add shows here. Want your study plan on it too? <Link href="/planner">Open the plan</Link> and tell it in the chat.</p>

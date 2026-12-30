@@ -36,12 +36,12 @@ export function ExamForm({ exam, day, onSaved }: { exam?: Exam; day?: string; on
   );
 }
 export function ExamList({ exams }: { exams: (Exam & { when: string })[] }) {
-  const [editing, edit] = useState<string>();
-  return <ul className="goals">{exams.map((e) => (
+  const [editing, edit] = useState<string>(), [gone, hide] = useOptimistic<string>("");
+  return <ul className="goals">{exams.filter((e) => e.id !== gone).map((e) => (
     <li key={e.id}>
       <div className="goal"><div><strong><i className={`tint c-${e.color}`} />{e.subject}</strong><small>{[e.when, shortDay(e.day), e.at, FEELS.find(([v]) => v === e.feel)![1]].filter(Boolean).join(" · ")}</small></div>
         {editing !== e.id && <button type="button" className="plain" onClick={() => edit(e.id)} aria-label={`Change the ${e.subject} exam`}>Change</button>}</div>
-      {editing === e.id && <div className="edit"><ExamForm exam={e} onSaved={() => edit(undefined)} /><div className="edit-more"><button type="button" className="plain" onClick={() => edit(undefined)}>Cancel</button><button type="button" className="plain warn" onClick={() => startTransition(() => removeExam(e.id))}>Remove</button></div></div>}
+      {editing === e.id && <div className="edit"><ExamForm exam={e} onSaved={() => edit(undefined)} /><div className="edit-more"><button type="button" className="plain" onClick={() => edit(undefined)}>Cancel</button><button type="button" className="plain warn" onClick={() => startTransition(async () => { hide(e.id); await removeExam(e.id); })}>Remove</button></div></div>}
     </li>))}</ul>;
 }
 
@@ -103,19 +103,20 @@ function TodoEdit({ todo, today, onDone, onDelete }: { todo: Todo; today: string
 
 // "day" is the one it's listed under, so its date is only said when that isn't clear already.
 function TodoRow({ todo, today, day }: { todo: Todo; today: string; day?: string }) {
-  const [done, show] = useOptimistic(todo.done), [color, paint] = useOptimistic(todo.color), [problem, setProblem] = useState(false), [open, set] = useState<"edit" | "delete">();
+  const [done, show] = useOptimistic(todo.done), [color, paint] = useOptimistic(todo.color), [gone, hide] = useOptimistic(false), [problem, setProblem] = useState(false), [open, set] = useState<"edit" | "delete">();
   const late = !done && !todo.days && todo.day !== null && todo.day < today && todo.day !== day;
-  const save = (what: () => Promise<void>) => startTransition(async () => { setProblem(!(await what().then(() => true, () => false))); });
+  const drop = (what: () => Promise<void>) => startTransition(async () => { hide(true); setProblem(!(await what().then(() => true, () => false))); });
   const when = [late ? `Was for ${shortDay(todo.day!)}` : todo.days ? daysOf(todo) : todo.day && todo.day !== (day ?? today) && shortDay(todo.day), timeOf(todo), todo.remind !== null && `Reminder ${REMINDERS.find(([m]) => m === todo.remind)?.[1].toLowerCase()}`].filter(Boolean).join(" · ");
+  if (gone) return null; // at once, and back by itself if it couldn't be deleted
   return (
     <li className={done ? "done" : undefined}>
       <div className="tick-row"><button type="button" className="row" role="checkbox" aria-checked={done} data-cursor={done ? "UNDO" : "TICK IT OFF"} onClick={() => startTransition(async () => { show(!done); setProblem(!(await tickTodo(todo.id, !done, todo.day).then(() => true, () => false))); })}><Mark done={done} /><span>{todo.title}{when && <small className={late ? "warn" : undefined}>{when}</small>}</span></button>
         <span className="todo-more">{!done && <button type="button" className="plain" aria-label={`Colour of ${todo.title}: ${color}. Press for the next one`} data-cursor="NEXT COLOUR" onClick={() => startTransition(async () => { const next = COLORS[(COLORS.indexOf(color) + 1) % COLORS.length]; paint(next); setProblem(!(await paintTodo(todo.id, next).then(() => true, () => false))); })}><i className={`tint c-${color}`} /></button>}
           <button type="button" className="plain" aria-label={`Edit ${todo.title}`} aria-expanded={open === "edit"} onClick={() => set(open === "edit" ? undefined : "edit")}>Edit</button>
-          <button type="button" className="plain" aria-label={`Delete ${todo.title}`} aria-expanded={todo.days ? open === "delete" : undefined} onClick={() => (todo.days ? set(open === "delete" ? undefined : "delete") : save(() => removeTodo(todo.id)))}>Delete</button></span></div>
+          <button type="button" className="plain" aria-label={`Delete ${todo.title}`} aria-expanded={todo.days ? open === "delete" : undefined} onClick={() => (todo.days ? set(open === "delete" ? undefined : "delete") : drop(() => removeTodo(todo.id)))}>Delete</button></span></div>
       {open === "edit" && <TodoEdit todo={todo} today={today} onDone={() => set(undefined)} onDelete={() => set("delete")} />}
       {open === "delete" && <div className="sure"><p>{isSpan(todo) ? "It's on more than one day. Delete which ones?" : "It comes back every week. Delete which ones?"}</p>
-        <button type="button" className="small" autoFocus onClick={() => save(() => removeTodo(todo.id, todo.day))}>Only {shortDay(todo.day!)}</button><button type="button" className="small" onClick={() => save(() => removeTodo(todo.id, todo.day, true))}>{shortDay(todo.day!)} and all after it</button><button type="button" className="small danger" onClick={() => save(() => removeTodo(todo.id))}>All of them, past ones too</button><button type="button" className="plain" onClick={() => set(undefined)}>Keep it</button></div>}
+        <button type="button" className="small" autoFocus onClick={() => drop(() => removeTodo(todo.id, todo.day))}>Only {shortDay(todo.day!)}</button><button type="button" className="small" onClick={() => drop(() => removeTodo(todo.id, todo.day, true))}>{shortDay(todo.day!)} and all after it</button><button type="button" className="small danger" onClick={() => drop(() => removeTodo(todo.id))}>All of them, past ones too</button><button type="button" className="plain" onClick={() => set(undefined)}>Keep it</button></div>}
       {problem && <p className="problem" role="alert">That didn&apos;t save. Check your connection and try again.</p>}
     </li>
   );

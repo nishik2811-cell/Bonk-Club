@@ -1,6 +1,6 @@
 // Reminders for to-dos with a time. There's no server that's always on, so each one waits as a message in Vercel's queue and
 // wakes the site at the right minute. "remind_at" is the one that's waiting; a message for any other time is an old one.
-import { Queue } from "@vercel/queue";
+import { send as post } from "@vercel/queue"; // not its "Queue": Vercel only lets some projects use that one
 import { dueText } from "./classroom.ts";
 import type { Query } from "./db.ts";
 import { tell } from "./push.ts";
@@ -8,9 +8,10 @@ import { tell } from "./push.ts";
 export type Waiting = { todo: string; at: number }; // at: when to remind, in ms
 export const TOPIC = "reminders", LONGEST = 6 * 86400; // seconds. The queue keeps a message for 7 days, so one further off is passed on along the way
 
+// ponytail: a message stays with the version of the site that sent it, so that one has to exist until the reminder is out. A daily job could send them instead.
 async function wait(m: Waiting) {
   const seconds = Math.min(LONGEST, Math.max(0, Math.ceil((m.at - Date.now()) / 1000)));
-  if (process.env.VERCEL) await new Queue().send(TOPIC, m, { delaySeconds: seconds, retentionSeconds: LONGEST + 86400 });
+  if (process.env.VERCEL) await post(TOPIC, m, { delaySeconds: seconds, retentionSeconds: LONGEST + 86400 });
   // ponytail: on your own computer a timer does. One that's waiting is lost when the site restarts, until its to-do is saved again.
   else setTimeout(() => void import("./db.ts").then(({ query }) => fire(query, m)).catch((e) => console.error("[remind]", e)), seconds * 1000).unref();
 }
