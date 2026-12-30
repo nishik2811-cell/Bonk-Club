@@ -137,12 +137,21 @@ export function readExams(answer: string, slots: string[], exams: Pick<Exam, "id
 // Asks the AI, and once more if the answer can't be used. "read" turns the answer into something checked, or throws.
 // The AI is down, busy or out of reach, so trying again later can work and it shouldn't count towards a limit.
 export const notItsFault = (e: unknown) => e instanceof Error && (/ answered (429|5\d\d)$/.test(e.message) || e.name === "TimeoutError" || e.message === "fetch failed");
-export async function think<T>(messages: object[], max_tokens: number, read: (answer: string) => T): Promise<T> {
+// Google's Gemini, asked only when NVIDIA can't be reached, and only where the page says so: on its free plan Google may keep and use what it's sent.
+export const hasBackup = () => Boolean(process.env.GEMINI_API_KEY);
+async function gemini<T>(messages: object[], max_tokens: number, read: (answer: string) => T, first: unknown): Promise<T> {
+  const base = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai";
+  const ask = (model: string, ms: number) => post(`${base}/chat/completions`, process.env.GEMINI_API_KEY!, { model, messages, reasoning_effort: "low", max_tokens }, ms).catch((e) => { console.error(model + ":", e instanceof Error ? e.message : e); });
+  const r = (await ask("gemini-helium", 90e3)) ?? (await ask("gemini-3.5-flash-lite", 45e3)); // the first reads bad photos better, but the free plan is often too busy for it
+  if (!r) throw first;
+  return read(String(r?.choices?.[0]?.message?.content ?? ""));
+}
+export async function think<T>(messages: object[], max_tokens: number, read: (answer: string) => T, backup = false): Promise<T> {
   const url = `${process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1"}/chat/completions`;
   for (let tries = 1; ; tries++) try {
     const r = await post(url, process.env.NVIDIA_API_KEY!, { model: process.env.NVIDIA_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b", messages, temperature: 0.3, max_tokens, chat_template_kwargs: { enable_thinking: false } }, 130e3);
     return read(String(r?.choices?.[0]?.message?.content ?? ""));
-  } catch (e) { if (tries === 2) throw e; }
+  } catch (e) { if (backup && hasBackup() && notItsFault(e)) return gemini(messages, max_tokens, read, e); if (tries === 2) throw e; }
 }
 const AT_ONCE = 60; // days in one answer: a longer plan is written part by part
 // It must not go through the same topics again just to fill the days.

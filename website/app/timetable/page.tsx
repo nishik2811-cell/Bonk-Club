@@ -3,6 +3,7 @@ import { Hero } from "../hero";
 import { Timetable } from "./timetable-ui";
 import { dayFor, weekday } from "@/lib/days";
 import { query } from "@/lib/db";
+import { hasBackup } from "@/lib/planner";
 import { me } from "@/lib/session";
 import { canRead, timetableOf } from "@/lib/timetable";
 
@@ -14,7 +15,7 @@ export default async function Page() {
   return (
     <>
       <Hero on="timetable"><h1>Timetable</h1></Hero>
-      <section className="page"><Timetable saved={await timetableOf(query, person.id)} today={weekday(dayFor(person))} reads={canRead()} /></section>
+      <section className="page"><Timetable saved={await timetableOf(query, person.id)} today={weekday(dayFor(person))} reads={canRead()} backup={hasBackup()} /></section>
     </>
   );
 }

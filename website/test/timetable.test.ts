@@ -52,6 +52,19 @@ test("a whole week can be typed into an empty timetable, a line for each day", a
   reply = JSON.stringify({ untimed: ["Maths"], say: "Added Maths.", add: [{ day: "Monday", starts: "09:00", ends: "10:00", name: "Maths", kind: "lecture" }] });
   const asked = (await t.talk(q, u, "maths on monday", [], [])) as { say: string; classes?: t.Class[] }; assert.match(asked.say, /start time for Maths\./); assert.equal(asked.classes, undefined, "times it made up aren't used");
 });
+test("when NVIDIA is down a photo goes to Gemini, if there's a key for it, and typed classes never do", async () => {
+  const u = await person(), was = globalThis.fetch; let google = 200, answer = JSON.stringify({ classes: [one] }), asked: { url: string; key: string; body: any }[] = [];
+  const reads = async () => (await q("select reads from timetables where user_id = $1", [u]))[0].reads, hosts = () => asked.splice(0).map((a) => new URL(a.url).host.split(".")[0]);
+  globalThis.fetch = (async (url: any, o: any) => { asked.push({ url: String(url), key: o.headers.authorization, body: JSON.parse(o.body) }); return String(url).includes("google") ? google === 200 ? Response.json({ choices: [{ message: { content: answer } }] }) : new Response("no", { status: google }) : new Response("no", { status: 503 }); }) as any;
+  try {
+    assert.match(String(await t.readPhoto(q, u, jpeg, "")), /isn't answering/); assert.deepEqual(hosts(), ["integrate", "integrate"], "no key, no Google");
+    process.env.GEMINI_API_KEY = "gem"; assert.equal((await t.readPhoto(q, u, jpeg, "B4") as t.Class[])[0].name, "Maths"); assert.equal(await reads(), 1);
+    const sentTo = asked.at(-1)!; assert.equal(sentTo.key, "Bearer gem"); assert.match(JSON.stringify(sentTo.body.messages), /B4.*data:image/); assert.deepEqual(hosts(), ["integrate", "generativelanguage"]);
+    google = 429; assert.match(String(await t.readPhoto(q, u, jpeg, "")), /isn't answering/); assert.deepEqual(asked.splice(0).map((a) => a.body.model.split("-").slice(-1)[0]), ["a12b", "helium", "lite"], "a busy model is followed by a lighter one"); assert.equal(await reads(), 1, "not counted when neither answers");
+    google = 200; answer = "sorry"; assert.match(String(await t.readPhoto(q, u, jpeg, "")), /couldn't read/); hosts();
+    assert.equal(typeof (await t.talk(q, u, "maths monday 9", [], [])), "string"); assert.deepEqual(hosts(), ["integrate", "integrate"]);
+  } finally { globalThis.fetch = was; delete process.env.GEMINI_API_KEY; }
+});
 test("the chat changes only what was asked, keeps the rest, and can't name a class that isn't there", async () => {
   const u = await person(), all = t.cleanClasses([{ day: 0, from: 540, to: 590, name: "Maths", kind: "lecture", teacher: "ABC", room: "G1" }, { day: 1, from: 600, to: 720, name: "Lab", kind: "lab" }]), tell = (j: object) => { reply = JSON.stringify(j); return t.talk(q, u, "x", all, [{ mine: true, text: "hi" }]) as Promise<{ say: string; classes?: t.Class[] }>; };
   const moved = await tell({ say: "Moved.", remove: [], change: [{ n: 1, day: "Tue", from: "3:00" }], add: [] });

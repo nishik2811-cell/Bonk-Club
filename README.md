@@ -153,6 +153,7 @@ The first run makes `website/.env.local`. Fill in what you want to use. [`.env.e
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Signing in with Google, and Google Classroom |
 | `GOOGLE_PICKER_KEY` | Adding lectures from Google Drive |
 | `NVIDIA_API_KEY`, `TAVILY_API_KEY` | The AI planner, which needs both. Reading a timetable only needs the first |
+| `GEMINI_API_KEY` | A backup that reads timetable photos when NVIDIA isn't answering |
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Sending real emails |
 | `DATABASE_URL` | A hosted Postgres database |
 
@@ -190,7 +191,7 @@ npm run typecheck
 
 - Your to-dos, exams, timetable, lectures and planner chats are only ever shown to you.
 - Google Classroom is read-only. None of it goes to the AI, except files you pick yourself.
-- The AI features use NVIDIA, and Tavily for web searches. NVIDIA gets what a plan needs: your goal, exams, other plans, the names and times of your goals and to-dos, how long your classes are, the words in lectures you add, and what you type in the chat. If you use the timetable reader, it gets that photo, your batch and your classes too.
+- The AI features use NVIDIA, and Tavily for web searches. NVIDIA gets what a plan needs: your goal, exams, other plans, the names and times of your goals and to-dos, how long your classes are, the words in lectures you add, and what you type in the chat. If you use the timetable reader, it gets that photo, your batch and your classes too. If NVIDIA isn't answering, the photo and batch go to Google's Gemini instead, and Google may keep them and use them to improve its products.
 - You can delete your account, and everything in it, from the You page.
 
 The [privacy page](https://bonk-club.vercel.app/privacy) has all of it.

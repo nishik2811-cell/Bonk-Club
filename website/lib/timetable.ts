@@ -57,7 +57,7 @@ export async function readPhoto(q: Query, me: string, photo: Uint8Array, batch: 
   if (!ok) return `That's ${READS_A_MONTH} photos this month, which is the limit. You can still add and change classes yourself.`;
   const mine = plain(batch, 60);
   try {
-    return await think([{ role: "system", content: RULES }, { role: "user", content: [{ type: "text", text: mine ? `My batch or section: ${mine}` : "Copy this timetable." }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${Buffer.from(photo).toString("base64")}` } }] }], 9000, readClasses);
+    return await think([{ role: "system", content: RULES }, { role: "user", content: [{ type: "text", text: mine ? `My batch or section: ${mine}` : "Copy this timetable." }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${Buffer.from(photo).toString("base64")}` } }] }], 9000, readClasses, true);
   } catch (e) {
     console.error("timetable:", e instanceof Error ? e.message : e); // never the request itself, which carries the key and the photo
     if (notItsFault(e)) {

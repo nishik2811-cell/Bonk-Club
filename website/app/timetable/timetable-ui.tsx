@@ -69,7 +69,7 @@ function Talk({ classes, change }: { classes: Class[]; change: (next: Class[]) =
   </>);
 }
 
-export function Timetable({ saved, today, reads }: { saved: Class[]; today: number; reads: boolean }) {
+export function Timetable({ saved, today, reads, backup }: { saved: Class[]; today: number; reads: boolean; backup: boolean }) {
   const [classes, set] = useState(saved), [photo, setPhoto] = useState<string>(), [typed, type] = useState(""), [told, tell] = useState(""), [day, pick] = useState(today), [editing, edit] = useState<{ at: number; start: Class } | null>(null);
   const [problem, say] = useState(""), [reading, read] = useTransition(), [saving, save] = useTransition(), [clearing, clear] = useState(false), batch = useRef<HTMLInputElement>(null);
   const draft = Boolean(photo || told) && !reading, days = [0, 1, 2, 3, 4, 5, 6].filter((d) => d < 5 || classes.some((c) => c.day === d));
@@ -98,7 +98,7 @@ export function Timetable({ saved, today, reads }: { saved: Class[]; today: numb
     <div className="from-photo">
       <label><span>Your batch or section (optional)</span><input ref={batch} maxLength={60} placeholder="B4" autoComplete="off" /></label>
       <label className="button">{classes.length ? "Use a new photo" : "Upload a photo"}<input className="sr" type="file" accept="image/*" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      <small>The photo goes to an AI at NVIDIA to be read, and isn&apos;t kept here. Crop out anything private first.</small>
+      <small>The photo goes to an AI at NVIDIA to be read, and isn&apos;t kept here. {backup && "If NVIDIA isn't answering it goes to Google's Gemini, and Google may keep it, look at it and use it to improve its products. "}Crop out anything private first.</small>
       {!classes.length && <form onSubmit={(e) => { e.preventDefault(); write(); }}>
         <label><span>Or type your classes</span><textarea value={typed} maxLength={4000} placeholder={"Monday: Physics 9 to 10 in G1, Maths 10 to 11\nTuesday: Chemistry lab 2 to 4\nLunch 1 to 2 every day"} onChange={(e) => type(e.target.value)} /></label>
         <button disabled={!typed.trim()}>Make my timetable</button>
