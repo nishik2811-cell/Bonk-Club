@@ -108,6 +108,8 @@ export async function addTodos(q: Query, me: string, rows: Row[], today: string,
     made as (insert into todos (user_id, title, day, at, remind, off_calendar) select $1, title, day, at, remind, $4 from n
       where (select count(*) from todos where user_id = $1 and done_on is null and (until is null or until >= current_date)) + (select count(*) from n) <= $3 order by day nulls last, at nulls first returning 1)
     select (select count(*) from made)::int as added, (select count(*) from n)::int as fresh`, [me, JSON.stringify(all), MOST_TODOS, hidden]);
+  // One that was there but kept off the calendar comes onto it, or it would seem lost.
+  if (!hidden && n.added === n.fresh && n.added < all.length) await q("update todos t set off_calendar = false from jsonb_to_recordset($2::text::jsonb) as r(title text, day date, at time) where t.user_id = $1 and t.off_calendar and t.days = 0 and lower(t.title) = lower(r.title) and t.day = r.day and t.at is not distinct from r.at", [me, JSON.stringify(all)]);
   return n.added < n.fresh ? `That's more than ${MOST_TODOS} things to do. Untick some, or finish or remove others first.` : { added: n.added, there: all.length - n.added };
 }
 // A repeating one is ticked for the day it's on, so it's back next time.

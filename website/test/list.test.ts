@@ -43,6 +43,7 @@ test("a list is added whole or not at all, never twice, and stays off the calend
   assert.deepEqual(await c.addTodos(q, b, all, T, true), { added: 3, there: 0 }, "someone else's list is their own");
   const mine = await c.todosOf(q, a, T), theirs = await c.todosOf(q, b, T);
   assert.deepEqual(mine.map((t) => [t.title, t.day, t.at, t.remind, t.hidden]).sort(), [["Essays", "2027-01-04", "15:30", 0, false], ["SPARK", "2027-02-26", null, null, false], ["Someday", null, null, null, false]]); assert.ok(theirs.every((t) => t.hidden));
+  assert.deepEqual(await c.addTodos(q, b, all, T, false), { added: 0, there: 3 }); assert.deepEqual((await c.todosOf(q, b, T)).filter((t) => t.day).map((t) => t.hidden), [false, false], "added again for the calendar, so now it shows");
   const many = Array.from({ length: c.MOST_TODOS - 2 }, (_, i) => row(`t${i}`, "2027-01-05"));
   assert.match(String(await c.addTodos(q, a, many, T, false)), /more than 100/); assert.equal((await c.todosOf(q, a, T)).length, 3); assert.deepEqual(await c.addTodos(q, a, many.slice(1), T, false), { added: 97, there: 0 });
 });

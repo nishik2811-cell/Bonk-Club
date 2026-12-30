@@ -14,7 +14,7 @@ export function MonthTop({ month, today }: { month: string; today: string }) {
   const to = (m: string) => `/calendar?day=${m}`, go = (m: string, where = to(m)) => startTransition(() => { show(m); router.push(where, { scroll: false }); });
   const press = (m: string, where?: string) => ({ onNavigate: (e: { preventDefault: () => void }) => { e.preventDefault(); go(m, where); } }), before = addMonths(shown, -1), after = addMonths(shown, 1);
   return (
-    <div className="month-top">
+    <div className="month-top" id="month">
       <h2><span aria-hidden="true">{name(shown)}</span><select aria-label="Month" value={shown} onChange={(e) => go(e.target.value)}>{months.map((m) => <option key={m} value={m}>{name(m)}</option>)}</select></h2>
       <nav aria-label="Months"><Link href={to(before)} {...press(before)} aria-label="The month before">←</Link><Link href="/calendar" {...press(now, "/calendar")}>Today</Link><Link href={to(after)} {...press(after)} aria-label="The month after">→</Link></nav>
     </div>
