@@ -50,7 +50,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
     ["Why isn't my study plan here?", "So the calendar doesn't get crowded. If you want it here, open the plan and ask for it in the chat."],
   ] },
   timetable: { what: "Your classes for the week. Each day's classes show on Today too.", answers: [
-    ["How do I add my timetable?", "Press *Upload a photo* and pick a photo or screenshot of it.", "Check it against your photo. Press a class to fix it.", "Press *Save my timetable*."],
+    ["How do I add my timetable?", "Press *Upload a photo* and pick a photo or screenshot of it. Or type your classes and press *Make my timetable*.", "Check that it's right. Press a class to fix it.", "Press *Save my timetable*."],
     ["A class moved. How do I change it?", "Press the class and change it, or type it in the chat, like “Physics moved to 3 on Tuesday”. Then press *Save my timetable*."],
   ] },
   week: { what: "Your graphs, the leaderboard and last week's recap.", answers: [

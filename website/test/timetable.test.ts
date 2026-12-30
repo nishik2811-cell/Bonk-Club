@@ -43,6 +43,15 @@ test("when the AI is down it says so, and that try isn't counted", async () => {
     globalThis.fetch = (async () => new Response("no", { status: 400 })) as any; assert.match(String(await t.readPhoto(q, u, jpeg, "")), /couldn't read/); assert.equal(await reads(), 1);
   } finally { globalThis.fetch = was; }
 });
+test("a whole week can be typed into an empty timetable, a line for each day", async () => {
+  const u = await person(); reply = JSON.stringify({ say: "Added 2.", remove: [], change: [], add: [{ day: "Tuesday", starts: "14:00", ends: "16:00", name: "Lab", kind: "lab" }, { day: "Monday", starts: "09:00", ends: "10:00", name: "Physics", kind: "lecture", room: "G1" }] });
+  const r = (await t.talk(q, u, `Monday:  Physics 9 to 10\r\n\nTuesday: lab 2 to 4\n${"x".repeat(9000)}`, [], [])) as { classes: t.Class[] };
+  assert.deepEqual(r.classes.map((c) => [c.day, c.from, c.name]), [[0, 540, "Physics"], [1, 840, "Lab"]]); assert.deepEqual(await t.timetableOf(q, u), [], "nothing is saved until it's been checked");
+  const ask = sent.at(-1).messages[1].content; assert.match(ask, /It's empty[^]*They say: Monday: Physics 9 to 10\nTuesday: lab 2 to 4\nx/); assert.ok(ask.length < 4200);
+  assert.match(String(await t.talk(q, u, " \n ", [], [])), /Type/);
+  reply = JSON.stringify({ untimed: ["Maths"], say: "Added Maths.", add: [{ day: "Monday", starts: "09:00", ends: "10:00", name: "Maths", kind: "lecture" }] });
+  const asked = (await t.talk(q, u, "maths on monday", [], [])) as { say: string; classes?: t.Class[] }; assert.match(asked.say, /start time for Maths\./); assert.equal(asked.classes, undefined, "times it made up aren't used");
+});
 test("the chat changes only what was asked, keeps the rest, and can't name a class that isn't there", async () => {
   const u = await person(), all = t.cleanClasses([{ day: 0, from: 540, to: 590, name: "Maths", kind: "lecture", teacher: "ABC", room: "G1" }, { day: 1, from: 600, to: 720, name: "Lab", kind: "lab" }]), tell = (j: object) => { reply = JSON.stringify(j); return t.talk(q, u, "x", all, [{ mine: true, text: "hi" }]) as Promise<{ say: string; classes?: t.Class[] }>; };
   const moved = await tell({ say: "Moved.", remove: [], change: [{ n: 1, day: "Tue", from: "3:00" }], add: [] });

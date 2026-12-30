@@ -52,7 +52,7 @@ It works in any browser, on a computer or a phone. **Desk Cat** is an optional a
 </tr>
 <tr>
 <td>Everything for each day in one list: plan topics, homework and your own things.</td>
-<td>Upload a photo of your timetable and it fills itself in. Tell it what changed and it fixes it.</td>
+<td>Upload a photo of your timetable, or type it, and it fills itself in. Tell it what changed and it fixes it.</td>
 </tr>
 </table>
 

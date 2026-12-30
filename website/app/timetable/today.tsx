@@ -4,7 +4,7 @@ import { clock, type Class } from "@/lib/timetable";
 // Today's classes, with the one that's on now marked. Without a timetable it's one quiet line.
 export function ClassesToday({ classes, day, now }: { classes: Class[]; day: number; now: number }) {
   const mine = classes.filter((c) => c.day === day);
-  if (!classes.length) return <p className="quiet"><Link href="/timetable">Add your class timetable</Link> from a photo to see today&apos;s classes here.</p>;
+  if (!classes.length) return <p className="quiet"><Link href="/timetable">Add your class timetable</Link> to see today&apos;s classes here.</p>;
   return (
     <section>
       <h2 className="tag soft"><Link href="/timetable">Classes today</Link></h2>

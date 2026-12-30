@@ -39,7 +39,7 @@ function Edit({ start, fresh, done, remove, close }: { start: Class; fresh: bool
 // Say what's different and it changes. It works on what's on the page, so also on a photo that isn't saved yet.
 function Talk({ classes, change }: { classes: Class[]; change: (next: Class[]) => void }) {
   const [said, add] = useState<(Line & { undo?: Class[] })[]>([]), [typed, type] = useState(""), [busy, go] = useTransition(), [problem, say] = useState(""), log = useRef<HTMLDivElement>(null);
-  useEffect(() => { log.current!.scrollTop = log.current!.scrollHeight; }, [said.length, busy]);
+  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [said.length, busy]);
   const send = () => {
     const text = typed.trim(); if (!text || busy) return;
     type(""); say(""); add([...said, { mine: true, text }]);
@@ -50,7 +50,9 @@ function Talk({ classes, change }: { classes: Class[]; change: (next: Class[]) =
       if (r.classes) change(r.classes);
     });
   };
-  return (
+  if (!classes.length && !said.length) return null; // nothing to change yet: a first timetable is typed at the top
+  return (<>
+    <h2 className="tag soft">Change something</h2>
     <section className="chat">
       <div className="said" role="log" aria-label="Chat about your timetable" tabIndex={0} ref={log}>
         <p>{classes.length ? "Something different this week, or did I read it wrong? Tell me and I'll change it." : "Tell me your classes and I'll put them in, like “Physics on Monday 9 to 10 in G1”."}</p>
@@ -63,16 +65,17 @@ function Talk({ classes, change }: { classes: Class[]; change: (next: Class[]) =
       </form>
       {problem && <p className="problem" role="alert">{problem}</p>}
     </section>
-  );
+    <p className="quiet">Your classes and what you type go to an AI at NVIDIA to be changed.</p>
+  </>);
 }
 
 export function Timetable({ saved, today, reads }: { saved: Class[]; today: number; reads: boolean }) {
-  const [classes, set] = useState(saved), [photo, setPhoto] = useState<string>(), [day, pick] = useState(today), [editing, edit] = useState<{ at: number; start: Class } | null>(null);
+  const [classes, set] = useState(saved), [photo, setPhoto] = useState<string>(), [typed, type] = useState(""), [told, tell] = useState(""), [day, pick] = useState(today), [editing, edit] = useState<{ at: number; start: Class } | null>(null);
   const [problem, say] = useState(""), [reading, read] = useTransition(), [saving, save] = useTransition(), [clearing, clear] = useState(false), batch = useRef<HTMLInputElement>(null);
-  const draft = Boolean(photo) && !reading, days = [0, 1, 2, 3, 4, 5, 6].filter((d) => d < 5 || classes.some((c) => c.day === d));
-  const drop = () => { if (photo) URL.revokeObjectURL(photo); setPhoto(undefined); };
-  const keep = (next: Class[]) => save(async () => { say(await saveTimetable(next).then(() => (drop(), ""), () => "That didn't save. Check your connection and try again.")); });
-  const change = (next: Class[]) => { next = ordered(next); set(next); edit(null); if (!draft) keep(next); }; // from a photo, nothing is kept until it's been checked
+  const draft = Boolean(photo || told) && !reading, days = [0, 1, 2, 3, 4, 5, 6].filter((d) => d < 5 || classes.some((c) => c.day === d));
+  const drop = () => { if (photo) URL.revokeObjectURL(photo); setPhoto(undefined); tell(""); };
+  const keep = (next: Class[]) => save(async () => { say(await saveTimetable(next).then(() => (drop(), type(""), ""), () => "That didn't save. Check your connection and try again.")); });
+  const change = (next: Class[]) => { next = ordered(next); set(next); edit(null); if (!draft) keep(next); }; // from a photo or typed, nothing is kept until it's been checked
   const choose = (file?: File) => file && read(async () => {
     say(""); drop();
     const small = await shrink(file);
@@ -82,6 +85,13 @@ export function Timetable({ saved, today, reads }: { saved: Class[]; today: numb
     if (typeof found === "string") return say(found);
     setPhoto(URL.createObjectURL(small)); set(found); pick(found[0].day);
   });
+  const write = () => read(async () => {
+    say("");
+    const r = await tellTimetable(typed, [], []).catch(() => "That didn't go through. Check your connection and try again.");
+    if (typeof r === "string") return say(r);
+    if (!r.classes) return say(r.say); // it asks for what's missing, and what they typed is still there
+    tell(r.say); set(r.classes); pick(r.classes[0].day);
+  });
   const add = (d: number) => { const last = classes.filter((c) => c.day === d).at(-1), from = Math.min(last?.to ?? 540, 1320); edit({ at: -1, start: { day: d, from, to: from + 60, name: "", kind: "lecture", teacher: "", room: "" } }); };
   if (reading) return <div className="writing" role="status"><i aria-hidden="true" />Reading your timetable. It can take a minute or two, so keep this page open.</div>;
   const upload = reads && !draft && (
@@ -89,13 +99,18 @@ export function Timetable({ saved, today, reads }: { saved: Class[]; today: numb
       <label><span>Your batch or section (optional)</span><input ref={batch} maxLength={60} placeholder="B4" autoComplete="off" /></label>
       <label className="button">{classes.length ? "Use a new photo" : "Upload a photo"}<input className="sr" type="file" accept="image/*" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} /></label>
       <small>The photo goes to an AI at NVIDIA to be read, and isn&apos;t kept here. Crop out anything private first.</small>
+      {!classes.length && <form onSubmit={(e) => { e.preventDefault(); write(); }}>
+        <label><span>Or type your classes</span><textarea value={typed} maxLength={4000} placeholder={"Monday: Physics 9 to 10 in G1, Maths 10 to 11\nTuesday: Chemistry lab 2 to 4\nLunch 1 to 2 every day"} onChange={(e) => type(e.target.value)} /></label>
+        <button disabled={!typed.trim()}>Make my timetable</button>
+        <small>What you type goes to an AI at NVIDIA to be read, and isn&apos;t kept here.</small>
+      </form>}
     </div>
   );
   return (
     <>
-      {draft ? <div className="check-it"><p><b>Check it against your photo.</b> AI can misread small print. Tap anything to fix it.{saved.length > 0 && " Saving replaces the timetable you have now."}</p><a href={photo} target="_blank" rel="noopener"><img src={photo} alt="Your timetable photo. Opens larger." /></a>
+      {draft ? <div className="check-it"><p>{photo ? <><b>Check it against your photo.</b> AI can misread small print.</> : <><b>Check it before you save.</b> {told}</>} Tap anything to fix it.{saved.length > 0 && " Saving replaces the timetable you have now."}</p>{photo && <a href={photo} target="_blank" rel="noopener"><img src={photo} alt="Your timetable photo. Opens larger." /></a>}
         <div className="buttons"><button disabled={saving} onClick={() => keep(classes)}>{saving ? "Saving…" : "Save my timetable"}</button><button type="button" className="plain" onClick={() => { drop(); set(saved); }}>Throw it away</button></div></div>
-        : !classes.length && <><p>{reads ? "Upload a photo or screenshot of your timetable and it fills itself in: times, classrooms, teachers and breaks. You can change anything after." : "Add your classes below. Reading them from a photo isn't switched on yet."}</p>{upload}</>}
+        : !classes.length && <><p>{reads ? "Upload a photo or screenshot of your timetable, or type it, and it fills itself in: times, classrooms, teachers and breaks. You can change anything after." : "Add your classes below. Reading them from a photo isn't switched on yet."}</p>{upload}</>}
       <p className="problem" role="alert">{problem}</p>
       <div className="timetable">
         <div className="choices days" role="group" aria-label="Day">{WEEKDAYS.map((d, i) => <label key={d}><input type="radio" name="shown" checked={day === i} onChange={() => pick(i)} aria-label={d} /><span aria-hidden="true">{d.slice(0, 3)}</span></label>)}</div>
@@ -110,7 +125,7 @@ export function Timetable({ saved, today, reads }: { saved: Class[]; today: numb
           ))}
         </div>
       </div>
-      {reads && <><h2 className="tag soft">Change something</h2><Talk classes={classes} change={change} /><p className="quiet">Your classes and what you type go to an AI at NVIDIA to be changed.</p></>}
+      {reads && <Talk classes={classes} change={change} />}
       {!draft && classes.length > 0 && <>{upload}{clearing ? <div className="sure"><p>Remove the whole timetable?</p><button type="button" className="small danger" onClick={() => { clear(false); change([]); }}>Remove it</button><button type="button" className="plain" autoFocus onClick={() => clear(false)}>Keep it</button></div> : <button type="button" className="plain" onClick={() => clear(true)}>Remove timetable</button>}</>}
       {editing && createPortal(<Edit start={editing.start} fresh={editing.at < 0} close={() => edit(null)} remove={() => change(classes.filter((_, i) => i !== editing.at))} done={(c) => change(editing.at < 0 ? [...classes, c] : classes.map((x, i) => (i === editing.at ? c : x)))} />, document.body)}
     </>

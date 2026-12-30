@@ -71,10 +71,11 @@ export async function readPhoto(q: Query, me: string, photo: Uint8Array, batch: 
 // ---- changing it by saying what's different. The AI only names the changes, so classes nobody mentioned can't get lost.
 export type Line = { mine: boolean; text: string };
 const TALK = `You change someone's weekly class timetable for them. Reply with one JSON object and nothing else:
-{"say": "your short answer", "remove": [3], "change": [{"n": 5, "day": "Tuesday", "starts": "15:00", "ends": "15:50"}], "add": [{"day": "Monday", "starts": "09:00", "ends": "09:50", "name": "Physics", "kind": "lecture", "teacher": "", "room": "G1"}]}
+{"untimed": [], "say": "your short answer", "remove": [3], "change": [{"n": 5, "day": "Tuesday", "starts": "15:00", "ends": "15:50"}], "add": [{"day": "Monday", "starts": "09:00", "ends": "09:50", "name": "Physics", "kind": "lecture", "teacher": "", "room": "G1"}]}
 - Classes are numbered. "remove" has the numbers to take out. "change" has a number, and the day, start and end the class has after the change, all three even if only one is new. Add "name", "teacher", "room" or "kind" only if that's different. "add" has new classes, complete.
 - Leave a list empty if there's nothing for it. To swap or move classes, use "change", never the old day or time. A class that moves stays as long as it was: one from 10:00 to 11:30 that moves to 15:00 ends at 16:30.
-- Times are 24-hour. An afternoon class at 2 is "14:00". "kind" is lecture, lab, tutorial, break or other. If they don't say how long a new class is, make it as long as their others.
+- Times are 24-hour. An afternoon class at 2 is "14:00". "kind" is lecture, lab, tutorial, break or other, and a subject is a lecture unless they say otherwise. If they don't say how long a new class is, make it as long as their others, or an hour if there are none. Something on several days, like lunch every weekday, is one entry in "add" for each of those days.
+- "untimed" has the names of new classes they gave no start time for, like ["Physics"] for "I have physics on Monday". It's empty if they gave them all. Never make up a start time.
 - Do exactly what they ask and nothing more. If you can't tell which class or time they mean, change nothing and ask in "say".
 - If they only ask something about their timetable, answer it in "say" and change nothing.
 - Classes show on their Today page. They don't go on the calendar or the to-do list, and you can't put them there.
@@ -83,6 +84,8 @@ const TALK = `You change someone's weekly class timetable for them. Reply with o
 export function readChanges(answer: string, classes: Class[]): { say: string; classes?: Class[] } {
   const j = firstJson(answer), say = plain(typeof j?.say === "string" ? j.say : "", 600), list = (v: unknown): any[] => (Array.isArray(v) ? v : []), known = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= classes.length;
   if (!say || !list(j.remove).every(known) || !list(j.change).every((c) => known(c?.n))) throw new Error("not a change to this timetable");
+  const untimed = list(j.untimed).map((s) => plain(typeof s === "string" ? s : "", 80)).filter(Boolean);
+  if (untimed.length) return { say: `I need a start time for ${new Intl.ListFormat("en-GB").format(untimed.slice(0, 5))}. Say it like “Physics on Monday 9 to 10”.` }; // left to itself it makes times up
   const timed = (c: any) => ({ ...c, from: c?.starts ?? c?.from, to: c?.ends ?? c?.to }); // it's asked for starts and ends: with from and to it wrote "from Tuesday to Wednesday"
   const next = classes.flatMap((c, i): Class[] => {
     if (list(j.remove).includes(i + 1)) return [];
@@ -97,15 +100,15 @@ export function readChanges(answer: string, classes: Class[]): { say: string; cl
   return JSON.stringify(all) === JSON.stringify(classes) ? { say } : { say, classes: all };
 }
 export async function talk(q: Query, me: string, typed: string, classes: Class[], before: Line[]): Promise<{ say: string; classes?: Class[] } | string> {
-  const text = plain(typed, 1000);
+  const text = typed.slice(0, 4000).split("\n").map((l) => plain(l, 1000)).filter(Boolean).join("\n"); // a whole week can be typed, a line for each day
   if (!text) return "Type what you'd like to change.";
   const month = new Date().toISOString().slice(0, 7);
   const [ok] = await q("insert into timetables (user_id, month, talks) values ($1, $2, 1) on conflict (user_id) do update set talks = case when timetables.month = $2 then timetables.talks + 1 else 1 end, reads = case when timetables.month = $2 then timetables.reads else 0 end, month = $2 where timetables.month is distinct from $2 or timetables.talks < $3 returning 1 as ok", [me, month, TALKS_A_MONTH]);
-  if (!ok) return `That's ${TALKS_A_MONTH} messages this month, which is the limit. You can still tap a class to change it yourself.`;
+  if (!ok) return `That's ${TALKS_A_MONTH} messages this month, which is the limit. You can still add and change classes yourself.`;
   const now = classes.map((c, i) => `${i + 1}. ${WEEKDAYS[c.day]} ${clock(c.from)} to ${clock(c.to)}: ${c.name} (${[c.kind, c.teacher && `teacher ${c.teacher}`, c.room && `room ${c.room}`].filter(Boolean).join(", ")})`).join("\n");
   const said = before.slice(-6).map((l) => `${l.mine ? "Them" : "You"}: ${plain(l.text, 600)}`).join("\n");
   try {
-    return await think([{ role: "system", content: TALK }, { role: "user", content: `Their timetable now:\n${now || "It's empty."}\n${said && `\nSaid before:\n${said}\n`}\nThey say: ${text}` }], 3000, (a) => readChanges(a, classes));
+    return await think([{ role: "system", content: TALK }, { role: "user", content: `Their timetable now:\n${now || "It's empty."}\n${said && `\nSaid before:\n${said}\n`}\nThey say: ${text}` }], 9000, (a) => readChanges(a, classes));
   } catch (e) {
     console.error("timetable chat:", e instanceof Error ? e.message : e);
     return "That didn't work this time. Say it again, maybe with the day and the subject.";
