@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { GoalState } from "./goal-actions";
 import * as c from "@/lib/calendar";
+import * as list from "@/lib/list";
+import { canRead, MOST_PHOTO } from "@/lib/timetable";
 import { cleanColor } from "@/lib/named";
 import { addDays, dayFor } from "@/lib/days";
 import { query } from "@/lib/db";
@@ -69,6 +71,21 @@ export async function addTodo(_: TodoState, f: FormData): Promise<TodoState> {
   const warn = await armed(p.id);
   fresh();
   return { saved: Date.now(), days: when.hidden ? 0 : days, warn };
+}
+// Nothing is saved here: what it finds goes back to the page to be checked.
+export async function readList(f: FormData): Promise<c.Row[] | string> {
+  const p = await who(), photo = f.get("photo");
+  if (!canRead()) return "Reading lists isn't switched on yet.";
+  if (photo instanceof File && photo.size > MOST_PHOTO) return "That picture didn't work. Try another one.";
+  return list.readList(query, p.id, p.today, text(f, "text"), photo instanceof File ? new Uint8Array(await photo.arrayBuffer()) : undefined);
+}
+export async function addTodos(rows: c.Row[], calendar: boolean): Promise<{ added: number; there: number; warn?: string } | string> {
+  const p = await who(), word = (v: unknown) => (typeof v === "string" ? v : "");
+  const made = await c.addTodos(query, p.id, (Array.isArray(rows) ? rows : []).slice(0, list.MOST_ROWS).map((r) => ({ title: word(r?.title), day: word(r?.day) || null, at: word(r?.at) || null, remind: typeof r?.remind === "number" ? r.remind : null })), p.today, calendar === false);
+  if (typeof made === "string") return made;
+  const warn = await armed(p.id);
+  fresh();
+  return { ...made, warn };
 }
 export async function saveTodo(_: TodoState, f: FormData): Promise<TodoState> {
   const p = await who(), repeat = f.has("repeats") ? weekdays(f) : 0;

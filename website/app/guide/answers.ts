@@ -22,6 +22,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   todo: { what: "Everything still to do, day by day, with your plans in it.", answers: [
     ["What's the difference between a goal, a to-do and a plan?", "A goal is something you keep up, like the gym 3 days a week. A to-do is one thing to do once. A plan is for something big: the AI splits it into days for you."],
     ["How do I add something?", "Type it in the line under the day you want, then press *Add*. For something with no date, use the line under *Short-term*."],
+    ["Can I add a whole list at once?", "Yes. Open *Add a list with AI*, paste the list and press *Read my list*, or press *Use a screenshot*.", "Check the names, dates and times. Untick what you don't want.", "Untick *Show these on my calendar* if they should only be on your to-do list, then press *Add all*."],
     ["Can it be on several days, or remind me?", "Yes. Press *Edit* beside it, or *Time, more days* when you add it. Pick its *Last day*, a *Start time* and *End time*, and a *Reminder*.", "For reminders on your phone or computer, turn on notifications under *You*."],
     ["How do I stop something repeating, or delete its days?", "Press *Edit* and untick *Repeat every week*. The days before it stay as they were.", "To delete instead, press *Delete* and pick only that day, that day *and all after it*, or all of them."],
     ["Can I keep a to-do off my calendar?", "Yes. Press *Edit* and untick *Show it on my calendar*. It stays on your list."],
@@ -45,6 +46,7 @@ export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   calendar: { what: "Exams, dates and things you do every week.", answers: [
     ["How do I add an exam?", "Press its day on the calendar.", "Open *Add an exam on this day* and fill it in.", "Press *Add the exam*. If you have an exam plan, it moves along with the date."],
     ["How do I add something that happens every week?", "Press a day and type it, like laundry.", "Press *Repeat* and pick the days.", "Press *Add*."],
+    ["Can I add a lot of dates at once?", "Yes. Open *Add a list with AI*, then paste a message or press *Use a screenshot*. Check the dates and press *Add all*."],
     ["Why isn't my study plan here?", "So the calendar doesn't get crowded. If you want it here, open the plan and ask for it in the chat."],
   ] },
   timetable: { what: "Your classes for the week. Each day's classes show on Today too.", answers: [

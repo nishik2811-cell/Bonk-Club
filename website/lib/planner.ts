@@ -135,6 +135,8 @@ export function readExams(answer: string, slots: string[], exams: Pick<Exam, "id
   return { note, overlap, days: out };
 }
 // Asks the AI, and once more if the answer can't be used. "read" turns the answer into something checked, or throws.
+// The AI is down, busy or out of reach, so trying again later can work and it shouldn't count towards a limit.
+export const notItsFault = (e: unknown) => e instanceof Error && (/ answered (429|5\d\d)$/.test(e.message) || e.name === "TimeoutError" || e.message === "fetch failed");
 export async function think<T>(messages: object[], max_tokens: number, read: (answer: string) => T): Promise<T> {
   const url = `${process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1"}/chat/completions`;
   for (let tries = 1; ; tries++) try {

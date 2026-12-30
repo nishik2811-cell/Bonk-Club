@@ -249,6 +249,11 @@ create table if not exists timetables (  -- only ever shown to the person it bel
   reads int not null default 0
 );
 alter table timetables add column if not exists talks int not null default 0;
+create table if not exists lists_read (  -- how many lists the AI has read for them, and in which month. The lists aren't kept.
+  user_id bigint primary key references users on delete cascade,
+  month text not null,
+  reads int not null
+);
 -- Exams and one-off things to do. Only the person themself ever sees them.
 create table if not exists exams (
   id bigint generated always as identity primary key,

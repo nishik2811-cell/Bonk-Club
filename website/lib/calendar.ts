@@ -13,11 +13,12 @@ export type Exam = ExamInput & { id: string; planned: boolean };
 export type Todo = { id: string; title: string; day: string | null; done: boolean; color: Color; days: number; from: string | null; until: string | null; at: string | null; ends: string | null; remind: number | null; night: boolean; hidden: boolean }; // hidden: not on their calendar. night: after midnight, before their day is over
 export type When = { until?: string; at?: string; ends?: string; remind?: string; hidden?: boolean; repeat?: number; on?: string }; // repeat: its weekdays, or 0. on: the day it was opened on
 export type Entry = { day: string; kind: "exam" | "todo" | "homework" | "aim" | "plan"; id: string; title: string; note: string; color?: Color; link?: string | null; done?: boolean; repeats?: boolean };
+export type Row = { title: string; day: string | null; at: string | null; remind: number | null }; // one line of a list that's added in one go
 export const MOST_EXAMS = 30, MOST_TODOS = 100;
 
 export { isDate };
 const isTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-const near = (d: string, today: string) => isDate(d) && d >= addDays(today, -366) && d <= addDays(today, 5 * 366);
+export const near = (d: string, today: string) => isDate(d) && d >= addDays(today, -366) && d <= addDays(today, 5 * 366);
 
 export function cleanExam(d: { subject: string; day: string; at: string; feel: number; parts: string; color?: string }, today: string): ExamInput | string {
   const subject = plain(d.subject, 60);
@@ -91,6 +92,23 @@ export async function addTodo(q: Query, me: string, title: string, day: string, 
   if (typeof w === "string") return w;
   const made = await q("insert into todos (user_id, title, day, days, until, at, remind, ends, off_calendar) select $1, $2, $3::date, $5, $6::date, $7::time, $8, $9::time, $10 where (select count(*) from todos where user_id = $1 and done_on is null and (until is null or until >= current_date)) < $4 returning id", [me, words, day || (days ? today : null), MOST_TODOS, w.until ? EVERY_DAY : days, w.until, w.at, w.remind, w.ends, w.hidden]);
   return made.length ? undefined : `That's ${MOST_TODOS} things to do. Finish or remove some first.`;
+}
+// A whole list in one go: all of it or, if one line is wrong, none. What's already on their list for that day isn't added again.
+export async function addTodos(q: Query, me: string, rows: Row[], today: string, hidden: boolean): Promise<{ added: number; there: number } | string> {
+  const all: object[] = [];
+  for (const r of rows) {
+    const title = plain(r.title, 120), w = cleanWhen(r.day ?? "", { at: r.at ?? "", remind: r.remind === null ? "" : String(r.remind), hidden }, today, false);
+    if (!title) return "One of them has no name. Type one, or untick it.";
+    if (typeof w === "string") return `“${title}”: ${w}`;
+    all.push({ title, day: r.day || null, at: w.at, remind: w.remind });
+  }
+  if (!all.length) return "Tick at least one to add.";
+  const [n] = await q<{ added: number; fresh: number }>(`with r as (select distinct on (lower(title), day, at) * from jsonb_to_recordset($2::text::jsonb) as x(title text, day date, at time, remind int)),
+    n as (select r.* from r where not exists (select 1 from todos t where t.user_id = $1 and t.days = 0 and lower(t.title) = lower(r.title) and t.day is not distinct from r.day and t.at is not distinct from r.at)),
+    made as (insert into todos (user_id, title, day, at, remind, off_calendar) select $1, title, day, at, remind, $4 from n
+      where (select count(*) from todos where user_id = $1 and done_on is null and (until is null or until >= current_date)) + (select count(*) from n) <= $3 order by day nulls last, at nulls first returning 1)
+    select (select count(*) from made)::int as added, (select count(*) from n)::int as fresh`, [me, JSON.stringify(all), MOST_TODOS, hidden]);
+  return n.added < n.fresh ? `That's more than ${MOST_TODOS} things to do. Untick some, or finish or remove others first.` : { added: n.added, there: all.length - n.added };
 }
 // A repeating one is ticked for the day it's on, so it's back next time.
 export async function tickTodo(q: Query, me: string, today: string, id: string, done: boolean, day: string | null = null) {

@@ -3,7 +3,7 @@
 import type { Query } from "./db.ts";
 import { WEEKDAYS } from "./days.ts";
 import { plain } from "./plan.ts";
-import { firstJson, think } from "./planner.ts";
+import { firstJson, notItsFault, think } from "./planner.ts";
 
 export const KINDS = ["lecture", "lab", "tutorial", "break", "other"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -49,7 +49,7 @@ export function readClasses(answer: string): Class[] {
   if (!classes.length) throw new Error("no classes in the answer");
   return classes;
 }
-const isJpeg = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+export const isJpeg = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 export async function readPhoto(q: Query, me: string, photo: Uint8Array, batch: string): Promise<Class[] | string> {
   if (!isJpeg(photo) || photo.length > MOST_PHOTO) return "That picture didn't work. Try another one.";
   const month = new Date().toISOString().slice(0, 7);
@@ -60,8 +60,7 @@ export async function readPhoto(q: Query, me: string, photo: Uint8Array, batch: 
     return await think([{ role: "system", content: RULES }, { role: "user", content: [{ type: "text", text: mine ? `My batch or section: ${mine}` : "Copy this timetable." }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${Buffer.from(photo).toString("base64")}` } }] }], 9000, readClasses);
   } catch (e) {
     console.error("timetable:", e instanceof Error ? e.message : e); // never the request itself, which carries the key and the photo
-    // Not the photo's fault: the AI is down, busy or out of reach. So it doesn't count towards the month either.
-    if (e instanceof Error && (/ answered (429|5\d\d)$/.test(e.message) || e.name === "TimeoutError" || e.message === "fetch failed")) {
+    if (notItsFault(e)) {
       await q("update timetables set reads = greatest(reads - 1, 0) where user_id = $1 and month = $2", [me, month]);
       return "The AI that reads pictures isn't answering right now. Your photo is fine: try again in a while, or add your classes yourself.";
     }

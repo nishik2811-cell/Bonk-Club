@@ -3,29 +3,14 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { readPhoto, saveTimetable, tellTimetable } from "../timetable-actions";
 import { openBox } from "../box";
+import { shrink } from "../shrink";
 import { WEEKDAYS } from "@/lib/days";
 import type { Class, Kind, Line } from "@/lib/timetable";
 
-const LONGEST = 2000, MOST = 900_000; // the server turns away anything much bigger
 const KINDS: Record<Kind, string> = { lecture: "Lecture", lab: "Lab", tutorial: "Tutorial", break: "Break", other: "Other" };
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const time = (s: FormDataEntryValue | null) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + m; };
 const ordered = (all: Class[]) => [...all].sort((a, b) => a.day - b.day || a.from - b.from || a.to - b.to);
-
-// Drawn again smaller, which also leaves behind what a photo carries along, like where it was taken.
-async function shrink(file: File) {
-  const image = await createImageBitmap(file).catch(() => null);
-  if (!image) return null;
-  const canvas = document.createElement("canvas"), draw = canvas.getContext("2d")!;
-  for (let long = LONGEST, quality = 0.88; long > 700; long *= 0.85, quality = Math.max(0.7, quality - 0.06)) {
-    const k = Math.min(1, long / Math.max(image.width, image.height));
-    canvas.width = Math.round(image.width * k); canvas.height = Math.round(image.height * k);
-    draw.fillStyle = "#fff"; draw.fillRect(0, 0, canvas.width, canvas.height); draw.imageSmoothingQuality = "high"; draw.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const small = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
-    if (small && small.size <= MOST) return small;
-  }
-  return null;
-}
 
 function Edit({ start, fresh, done, remove, close }: { start: Class; fresh: boolean; done: (c: Class) => void; remove: () => void; close: () => void }) {
   const box = useRef<HTMLDialogElement>(null), [kind, setKind] = useState<Kind>(start.kind), [problem, say] = useState("");

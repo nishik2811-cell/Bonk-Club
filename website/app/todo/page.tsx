@@ -1,5 +1,6 @@
 import Link from "@/app/link";
 import { redirect } from "next/navigation";
+import { AddList } from "../calendar/add-list";
 import { TodoList, Todos } from "../calendar/calendar-ui";
 import { Assignments } from "../classroom";
 import { DayList } from "../day-list";
@@ -17,6 +18,9 @@ import { query } from "@/lib/db";
 import { dayItems } from "@/lib/goals";
 import { activePlans, topicsOf } from "@/lib/plan";
 import { me } from "@/lib/session";
+import { canRead } from "@/lib/timetable";
+
+export const maxDuration = 300; // reading a list can take a minute
 
 const OPEN = 5, AHEAD = 15, OLD = 2, FURTHER = 5, OLDEST = 92; // days that show at once, how many there are with "Show more", and the same for days that are over
 const longAgo = (day: string, today: string) => (day === addDays(today, -1) ? <>Yesterday<small>{shortDay(day)}</small></> : shortDay(day));
@@ -52,6 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
       <Hero on="todo"><h1>To do</h1></Hero>
       <section className="page">
         <NewDay person={person} />
+        {canRead() && <AddList />}
         <div className="todo-days">
           <More first={OPEN}>{shown.map(({ day, i, mine, due }) => (
             <section key={day} aria-label={i ? shortDay(day) : "Today"}>
