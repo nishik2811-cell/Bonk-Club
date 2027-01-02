@@ -6,6 +6,7 @@ export type Answer = [question: string, ...steps: string[]];
 export const ANSWERS: Record<Place, { what: string; answers: Answer[] }> = {
   study: { what: "A timer for anything: studying, editing, the gym. It stays beside every page.", answers: [
     ["How do I start a session?", "Type what you're doing, or leave it empty.", "Under *Counts towards*, pick a goal, or *No goal*.", "Press *Start focusing*. After the round you get a break."],
+    ["Next round or new session?", "*Start round* carries on with the same session. *New session* starts a fresh one at round 1, for the same goal. You can rename it under *Today's sessions*."],
     ["Can I change the 25 minutes?", "Open *Change the lengths* at the bottom of Focus.", "Type your own minutes for studying and breaks.", "Press *Save*. A round that's already going keeps its length."],
     ["I forgot to start the timer. Can I add the time?", "Open *Forgot the timer? Add your time* on Focus.", "Type what you did and how long it took, like 1.5 hours at the gym.", "Press *Add the time*. If you made a mistake, remove or rename it under *Today's sessions*."],
     ["Do I have to keep the page open?", "No. The round keeps counting if you close it, and stops by itself at the end. *Pause* stops the count. *End* finishes early and keeps the time you did."],

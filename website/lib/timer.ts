@@ -103,6 +103,14 @@ export async function nextRound(q: Query, userId: string, today: string) {
   const { timer: t } = await timerNow(q, userId);
   if (t) await startRound(q, userId, today, t.goal_id ?? "", t.subject, t.room);
 }
+// Or a new session: round 1 again, with a number of its own, for the same goal and with the same friends.
+export async function newSession(q: Query, userId: string, today: string) {
+  const { timer: t } = await timerNow(q, userId);
+  if (t?.state !== "break" && t?.state !== "ready") return;
+  await stopRounds(q, userId);
+  const start = async (goal: string) => startRound(q, userId, today, goal, await newName(q, userId, today, goal), t.room);
+  if (!(await start(t.goal_id ?? "")) && t.goal_id) await start(""); // that goal may be gone by now
+}
 export const pauseRound = (q: Query, userId: string) => q(`update sessions set paused_at = now() where user_id = $1 and open and paused_at is null and not (${FINISHED})`, [userId]);
 export async function resumeRound(q: Query, userId: string) {
   const { timer: t } = await timerNow(q, userId), with_ = t?.state === "paused" ? await ahead(q, userId, t.room) : null;

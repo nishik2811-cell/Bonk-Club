@@ -36,13 +36,14 @@ export async function startRound(_: StudyState, f: FormData): Promise<StudyState
   return ok ? { saved: Date.now() } : { error: "A round is already going, or that goal isn't there any more." };
 }
 // The buttons beside the clock, on every page.
-export async function control(what: "pause" | "resume" | "end" | "stop" | "next") {
+export async function control(what: "pause" | "resume" | "end" | "stop" | "next" | "new") {
   const p = await who();
   if (what === "pause") await timer.pauseRound(query, p.id);
   else if (what === "resume") await timer.resumeRound(query, p.id);
   else if (what === "end") await timer.endRound(query, p.id);
   else if (what === "stop") await timer.stopRounds(query, p.id);
   else if (what === "next") await timer.nextRound(query, p.id, dayFor(p));
+  else if (what === "new") await timer.newSession(query, p.id, dayFor(p));
   if (what === "end" || what === "stop") await hangUp(query, p.id);
   await stir(p.id);
   fresh();

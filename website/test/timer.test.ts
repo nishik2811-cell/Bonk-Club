@@ -124,6 +124,17 @@ test("started new, a round is Session 1, and any round can be renamed", async ()
   assert.equal(await t.renameRound(q, u, DAY, ids[0], "  "), false); assert.equal(await t.renameRound(q, (await student()).u, DAY, ids[0], "Mine"), false, "nobody else's");
   await t.startFrom(q, u, DAY, goal); assert.equal((await names())[0], "Session 3");
 });
+test("after a round, New session gets its own number, and the next round doesn't", async () => {
+  const { u, goal } = await student(), names = async () => (await t.todaysRounds(q, u, DAY)).map((r) => r.subject);
+  await t.startFrom(q, u, DAY, goal); await pass(u, 10);
+  await t.newSession(q, u, DAY); assert.deepEqual(await names(), ["Session 1"], "never in the middle of a round");
+  await pass(u, 16); await t.nextRound(q, u, DAY); assert.deepEqual(await names(), ["Session 1", "Session 1"]);
+  await pass(u, 26); assert.equal((await state(u))!.state, "break"); await t.newSession(q, u, DAY);
+  let s = (await state(u))!; assert.deepEqual([s.state, s.subject, s.round, s.goal_id], ["studying", "Session 2", 1, goal]); assert.equal(await minutes(u), 50, "both rounds still count");
+  await t.newSession(q, u, DAY); assert.equal((await names()).length, 3, "a second press changes nothing");
+  await pass(u, 60); assert.equal((await state(u))!.state, "ready"); await q("update goals set ends_on = $2::date - 1 where id = $1", [goal, DAY]); await t.newSession(q, u, DAY);
+  s = (await state(u))!; assert.deepEqual([s.state, s.subject, s.goal_id], ["studying", "Session 3", null], "its goal is gone: it still starts");
+});
 test("a focus session can be for anything, and only you see what it is without a goal", async () => {
   const { u, goal } = await student(), friend = await student();
   await q("update users set sees = 'everyone' where id = $1", [u]).catch(() => {});

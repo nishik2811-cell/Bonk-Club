@@ -77,7 +77,7 @@ export function ClockPanel({ timer, now, signedIn, notch, calls, mates, ends, fo
             {timer.state === "studying" && <button disabled={busy} onClick={() => press("pause")}>Pause</button>}
             {timer.state === "paused" && <button disabled={busy} onClick={() => press("resume")}>Carry on</button>}
             {(timer.state === "studying" || timer.state === "paused") && <button className="small" disabled={busy} onClick={() => press("end")}>End</button>}
-            {(timer.state === "break" || timer.state === "ready") && <><button disabled={busy} onClick={() => press("next")}>{lead ? `Join, ${lead.left} min left` : timer.state === "break" ? "Skip break" : `Start round ${timer.next}`}</button><button className="small" disabled={busy} onClick={() => press("stop")}>I'm done</button></>}
+            {(timer.state === "break" || timer.state === "ready") && <><button disabled={busy} onClick={() => press("next")}>{lead ? `Join, ${lead.left} min left` : timer.state === "break" ? "Skip break" : `Start round ${timer.next}`}</button>{!lead && <button className="small" disabled={busy} onClick={() => press("new")}>New session</button>}<button className="small" disabled={busy} onClick={() => press("stop")}>I'm done</button></>}
           </div>}
           {mates && <Mates mates={mates} calls={calls} />}
           <Link className="ends" href="/study"><b>{minutesText(focused)}</b> focused today</Link>

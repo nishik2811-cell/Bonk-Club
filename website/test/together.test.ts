@@ -38,6 +38,11 @@ test("joining late ends when they do, for your own goal, and only counts your ow
   await pass(a, 3); const see = await w.together(q, b, await state(b)); assert.deepEqual([see.ahead?.name, see.ahead?.round, see.ahead?.left], ["Asha", 2, 22]);
   await t.nextRound(q, b, DAY); near((await state(a))!.endsAt, (await state(b))!.endsAt); assert.equal((await state(b))!.round, 2);
 });
+test("a new session after a round together stays together", async () => {
+  const [a, b] = [await person("Asha"), await person("Ravi")]; await pals(a, b); await start(a); await w.join(q, b, DAY, a); await pass(a, 26); await pass(b, 26);
+  await t.newSession(q, a, DAY); const s = (await state(a))!; assert.deepEqual([s.subject, s.round], ["Session 1", 1]);
+  assert.equal((await w.together(q, b, await state(b))).ahead?.name, "Asha"); await t.nextRound(q, b, DAY); near(s.endsAt, (await state(b))!.endsAt); assert.equal((await state(b))!.round, 1);
+});
 test("pausing stops only your own, and carrying on catches up with the others", async () => {
   const [a, b] = [await person("Asha"), await person("Ravi")]; await pals(a, b); await start(a); await w.join(q, b, DAY, a);
   await pass(a, 5); await pass(b, 5); await t.pauseRound(q, b); assert.equal((await state(a))!.state, "studying");

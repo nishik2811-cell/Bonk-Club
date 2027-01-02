@@ -33,6 +33,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {person && <Hits waiting={(await inbox()).hits} />}
         <Cursor />
         <Count />
+        {/* Only with "npm run dev": this copy has its own data, and Desk Cat's time goes to the live site. */}
+        {process.env.NODE_ENV === "development" && <a className="test-copy" href="https://bonk-club.vercel.app">Test copy · open the live site</a>}
       </body>
     </html>
   );
